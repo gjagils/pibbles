@@ -14,6 +14,10 @@ struct SumsBoardView: View {
     @State var selected = -1
     @State var hints = 0
     @State var reported = false
+    /// Boards before each move, newest last: one step back pops the last one.
+    @State var history = [[Int]]()
+    /// The last hint, while its reason is on screen.
+    @State var step: HintStep? = nil
 
     init(puzzle: SumsPuzzle, width: Double, height: Double, model: PlayModel, onSolved: @escaping (Int, String) -> Void) {
         self.puzzle = puzzle
@@ -34,7 +38,8 @@ struct SumsBoardView: View {
 
     var cellSize: Double {
         let n = Double(puzzle.size)
-        return max(20.0, min(width / n, (height - 134.0) / n))
+        // Number pad, buttons and spacing; the reason of a hint can be taller than the buttons.
+        return max(20.0, min(width / n, (height - 156.0) / n))
     }
 
     var body: some View {
@@ -55,13 +60,16 @@ struct SumsBoardView: View {
             .background(PibblesStyle.cell)
             .overlay(Rectangle().stroke(PibblesStyle.ink, lineWidth: 2.5))
             NumberPad(size: n) { value in enter(value) }
-            BoardControls(hints: hints, onHint: { hint() }, onClear: {
+            BoardControls(hints: hints, canUndo: !history.isEmpty && !reported, step: step, onHint: { hint() }, onUndo: { undo() }, onClear: {
                 var empty = [Int]()
                 for _ in 0..<(n * n) { empty.append(0) }
+                if reported || values == empty { return }
+                remember()
                 values = empty
+                step = nil
                 persist()
                 selected = -1
-            })
+            }, onDismiss: { step = nil })
         }
     }
 
@@ -78,9 +86,11 @@ struct SumsBoardView: View {
         let thick = 2.5
         let thin = 1.2
         let value = values[index]
+        let hinted = step?.cells.contains(index) ?? false
+        let reason = step?.because.contains(index) ?? false
         return ZStack(alignment: .topLeading) {
             Rectangle()
-                .fill(selected == index ? PibblesStyle.sand : PibblesStyle.cell)
+                .fill(reason ? PibblesStyle.mustard.opacity(0.28) : (selected == index ? PibblesStyle.sand : PibblesStyle.cell))
             VStack(spacing: 0.0) {
                 Rectangle().fill(top ? PibblesStyle.ink : PibblesStyle.muted.opacity(0.45)).frame(height: top ? thick : thin)
                 Spacer()
@@ -104,6 +114,11 @@ struct SumsBoardView: View {
                     .foregroundStyle(bad ? PibblesStyle.bad : PibblesStyle.purple)
                     .frame(width: cellSize, height: cellSize)
             }
+            if hinted {
+                Rectangle()
+                    .stroke(PibblesStyle.mustard, lineWidth: 3.0)
+                    .padding(4.0)
+            }
         }
         .frame(width: cellSize, height: cellSize)
         .onTapGesture {
@@ -113,21 +128,47 @@ struct SumsBoardView: View {
     }
 
     func enter(_ value: Int) {
-        if selected < 0 || reported { return }
+        if selected < 0 || reported || values[selected] == value { return }
+        remember()
+        step = nil
         var copy = values
         copy[selected] = value
         values = copy
         check()
     }
 
+    /// The next move that can be reasoned out, filled in, with the reason under the board.
     func hint() {
         if reported { return }
-        guard let index = CellHint.next(values: values, solution: puzzle.solution, givens: nil, empty: 0) else { return }
+        guard let found = SumsReasoner.next(puzzle, values: values) else { return }
+        remember()
         var copy = values
-        copy[index] = puzzle.solution[index]
+        var k = 0
+        while k < found.cells.count {
+            copy[found.cells[k]] = found.values[k]
+            k += 1
+        }
         values = copy
+        step = found
+        selected = -1
         hints += 1
         check()
+    }
+
+    func remember() {
+        var copy = history
+        copy.append(values)
+        if copy.count > 200 { copy.removeFirst() }
+        history = copy
+    }
+
+    func undo() {
+        if reported || history.isEmpty { return }
+        var copy = history
+        values = copy.removeLast()
+        history = copy
+        step = nil
+        persist()
     }
 
     func persist() {
