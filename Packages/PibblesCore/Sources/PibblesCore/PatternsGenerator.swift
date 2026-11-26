@@ -43,6 +43,29 @@ public enum PatternsGenerator {
         return PatternsRules.puzzle(size: size, solution: Array(repeating: 1, count: size * size))
     }
 
+    /// Edition 2 (from 27 November 2026): the same grids, but only a puzzle with at most
+    /// `logicalHardSteps` level-2 steps for `PatternsReasoner` (lines that need what other
+    /// lines settled first). Monday is read straight off the numbers.
+    static let logicalHardSteps: [Int] = [0, 1, 1, 2, 2, 3, 4]
+
+    public static func generate(weekday: Int, seed: String, edition: Int) -> PatternsPuzzle {
+        if edition < 2 { return generate(weekday: weekday, seed: seed) }
+        let day = weekday < 0 ? 0 : (weekday > 6 ? 6 : weekday)
+        let size = sizes[day]
+        let random = SeededRandom(seed: StringHash.fnv1a("patterns2|\(day)|\(seed)"))
+        var attempt = 0
+        while attempt < maxAttempts {
+            attempt += 1
+            let grid = randomGrid(size: size, random: random)
+            let puzzle = PatternsRules.puzzle(size: size, solution: grid)
+            if !hasFewDullLines(puzzle) { continue }
+            if let grade = PatternsReasoner.grade(size: size, rowClues: puzzle.rowClues, colClues: puzzle.colClues, maxLevel: 2) {
+                if grade.hardSteps <= logicalHardSteps[day] { return puzzle }
+            }
+        }
+        return PatternsRules.puzzle(size: size, solution: Array(repeating: 1, count: size * size))
+    }
+
     /// Cells drawn row by row, left to right; a mirrored grid draws only the left half
     /// (with the middle column) of each row.
     static func randomGrid(size: Int, random: SeededRandom) -> [Int] {

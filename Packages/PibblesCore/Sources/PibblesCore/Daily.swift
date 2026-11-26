@@ -16,7 +16,8 @@ public enum Daily {
 
     public static func patterns(day: Int) -> PatternsPuzzle {
         return PatternsGenerator.generate(weekday: PuzzleCalendar.weekday(day: day),
-                                          seed: PuzzleKind.patterns.seed(dateKey: PuzzleCalendar.dateKey(day: day)))
+                                          seed: PuzzleKind.patterns.seed(dateKey: PuzzleCalendar.dateKey(day: day)),
+                                          edition: PuzzleEdition.of(day: day))
     }
 
     public static func numbers(day: Int) -> NumbersPuzzle {

@@ -14,6 +14,10 @@ struct PatternsBoardView: View {
     @State var markMode = false
     @State var hints = 0
     @State var reported = false
+    /// Boards before each move, newest last: one step back pops the last one.
+    @State var history = [[Int]]()
+    /// The last hint, while its reason is on screen.
+    @State var step: HintStep? = nil
 
     init(puzzle: PatternsPuzzle, width: Double, height: Double, model: PlayModel, onSolved: @escaping (Int, String) -> Void) {
         self.puzzle = puzzle
@@ -84,12 +88,15 @@ struct PatternsBoardView: View {
                 modeButton(title: T.s("Fill", "Kleuren"), active: !markMode) { markMode = false }
                 modeButton(title: T.s("× Empty", "× Leeg"), active: markMode) { markMode = true }
             }
-            BoardControls(hints: hints, onHint: { hint() }, onClear: {
+            BoardControls(hints: hints, canUndo: !history.isEmpty && !reported, step: step, onHint: { hint() }, onUndo: { undo() }, onClear: {
                 var empty = [Int]()
                 for _ in 0..<(puzzle.size * puzzle.size) { empty.append(0) }
+                if reported || cells == empty { return }
+                remember()
                 cells = empty
+                step = nil
                 persist()
-            })
+            }, onDismiss: { step = nil })
         }
     }
 
@@ -115,10 +122,12 @@ struct PatternsBoardView: View {
 
     func square(_ index: Int) -> some View {
         let value = cells[index]
+        let hinted = step?.cells.contains(index) ?? false
+        let reason = step?.because.contains(index) ?? false
         return ZStack {
             RoundedRectangle(cornerRadius: cellSize * 0.16)
-                .fill(value == 1 ? PibblesStyle.purple : PibblesStyle.cell)
-                .overlay(RoundedRectangle(cornerRadius: cellSize * 0.16).stroke(value == 1 ? Color.clear : PibblesStyle.line, lineWidth: 1.0))
+                .fill(value == 1 ? PibblesStyle.purple : (reason ? PibblesStyle.mustard.opacity(0.28) : PibblesStyle.cell))
+                .overlay(RoundedRectangle(cornerRadius: cellSize * 0.16).stroke(hinted ? PibblesStyle.mustard : (value == 1 ? Color.clear : PibblesStyle.line), lineWidth: hinted ? 3.0 : 1.0))
             if value == 2 {
                 Text("×")
                     .font(PibblesStyle.text(cellSize * 0.5))
@@ -129,6 +138,8 @@ struct PatternsBoardView: View {
         .onTapGesture {
             if reported { return }
             let wanted = markMode ? 2 : 1
+            remember()
+            step = nil
             var copy = cells
             copy[index] = value == wanted ? 0 : wanted
             cells = copy
@@ -136,14 +147,37 @@ struct PatternsBoardView: View {
         }
     }
 
+    /// The next line that can be reasoned out, filled in, with the reason under the board.
     func hint() {
         if reported { return }
-        guard let index = CellHint.next(values: cells, solution: puzzle.solution, givens: nil, empty: 0) else { return }
+        guard let found = PatternsReasoner.next(puzzle, cells: cells) else { return }
+        remember()
         var copy = cells
-        copy[index] = puzzle.solution[index] == 1 ? 1 : 2
+        var k = 0
+        while k < found.cells.count {
+            copy[found.cells[k]] = found.values[k]
+            k += 1
+        }
         cells = copy
+        step = found
         hints += 1
         check()
+    }
+
+    func remember() {
+        var copy = history
+        copy.append(cells)
+        if copy.count > 200 { copy.removeFirst() }
+        history = copy
+    }
+
+    func undo() {
+        if reported || history.isEmpty { return }
+        var copy = history
+        cells = copy.removeLast()
+        history = copy
+        step = nil
+        persist()
     }
 
     func persist() {
