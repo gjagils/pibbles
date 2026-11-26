@@ -338,9 +338,9 @@ struct PlayView: View {
         case PuzzleKind.logic: result.logic = Daily.logic(day: day)
         case PuzzleKind.patterns: result.patterns = Daily.patterns(day: day)
         case PuzzleKind.numbers: result.numbers = Daily.numbers(day: day)
-        case PuzzleKind.stars: result.stars = StarsGenerator.generate(weekday: PuzzleCalendar.weekday(day: day), seed: PuzzleKind.stars.seed(dateKey: PuzzleCalendar.dateKey(day: day)))
-        case PuzzleKind.links: result.links = LinksGenerator.generate(weekday: PuzzleCalendar.weekday(day: day), seed: PuzzleKind.links.seed(dateKey: PuzzleCalendar.dateKey(day: day)))
-        case PuzzleKind.sums: result.sums = SumsGenerator.generate(weekday: PuzzleCalendar.weekday(day: day), seed: PuzzleKind.sums.seed(dateKey: PuzzleCalendar.dateKey(day: day)))
+        case PuzzleKind.stars: result.stars = Daily.stars(day: day)
+        case PuzzleKind.links: result.links = Daily.links(day: day)
+        case PuzzleKind.sums: result.sums = Daily.sums(day: day)
         }
         return result
     }
@@ -360,34 +360,96 @@ struct ClockLabel: View {
     }
 }
 
-/// Buttons under a board, as on the style board: start over, and a hint with its count.
+/// Buttons under a board: start over, one step back, and a hint with its count. After a
+/// hint the reason takes their place until it is tapped away (or the next move is made).
 struct BoardControls: View {
     let hints: Int
+    var canUndo: Bool = false
+    var step: HintStep? = nil
     let onHint: () -> Void
+    var onUndo: () -> Void = {}
     let onClear: () -> Void
+    var onDismiss: () -> Void = {}
 
     var body: some View {
-        HStack(spacing: 18.0) {
-            Button(action: onClear) {
-                AssetIcon(name: "icon-restart", size: 26.0, color: PibblesStyle.ink)
-                    .frame(width: 54.0, height: 54.0)
-                    .background(PibblesStyle.surface)
-                    .clipShape(Circle())
-            }
-            .buttonStyle(.plain)
-            Button(action: onHint) {
-                HStack(spacing: 8.0) {
-                    AssetIcon(name: "icon-hint", size: 26.0, color: PibblesStyle.mustard)
-                    Text(hints == 0 ? T.s("Hint", "Hint") : "\(hints)")
-                        .font(PibblesStyle.text(16.0, .semibold))
+        if let step {
+            Button(action: onDismiss) {
+                HStack(spacing: 10.0) {
+                    AssetIcon(name: "icon-hint", size: 22.0, color: PibblesStyle.mustard)
+                    Text(T.s(step.english, step.dutch))
+                        .font(PibblesStyle.text(13.0))
                         .foregroundStyle(PibblesStyle.ink)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text("OK")
+                        .font(PibblesStyle.text(14.0, .semibold))
+                        .foregroundStyle(PibblesStyle.purple)
                 }
-                .padding(.horizontal, 20.0)
-                .frame(height: 54.0)
+                .padding(.horizontal, 14.0)
+                .frame(minHeight: 54.0)
                 .background(PibblesStyle.surface)
-                .clipShape(Capsule())
+                .clipShape(RoundedRectangle(cornerRadius: 16.0))
             }
             .buttonStyle(.plain)
+        } else {
+            HStack(spacing: 12.0) {
+                labelled("icon-restart", T.s("Reset", "Opnieuw"), PibblesStyle.ink, onClear)
+                labelled("icon-undo", T.s("Undo", "Stap terug"), canUndo ? PibblesStyle.ink : PibblesStyle.muted.opacity(0.5), onUndo)
+                Button(action: onHint) {
+                    HStack(spacing: 8.0) {
+                        AssetIcon(name: "icon-hint", size: 24.0, color: PibblesStyle.mustard)
+                        Text(hints == 0 ? T.s("Hint", "Hint") : "Hint · \(hints)")
+                            .font(PibblesStyle.text(15.0, .semibold))
+                            .foregroundStyle(PibblesStyle.ink)
+                    }
+                    .padding(.horizontal, 16.0)
+                    .frame(height: 54.0)
+                    .background(PibblesStyle.surface)
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
         }
+    }
+
+    func labelled(_ icon: String, _ title: String, _ color: Color, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 2.0) {
+                if icon == "icon-undo" {
+                    UndoArrow()
+                        .stroke(color, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+                        .frame(width: 22.0, height: 22.0)
+                } else {
+                    AssetIcon(name: icon, size: 22.0, color: color)
+                }
+                Text(title)
+                    .font(PibblesStyle.text(11.0, .semibold))
+                    .foregroundStyle(color)
+                    .lineLimit(1)
+            }
+            .frame(width: 84.0, height: 54.0)
+            .background(PibblesStyle.surface)
+            .clipShape(RoundedRectangle(cornerRadius: 16.0))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// A drawn "one step back" arrow: an arc that turns back to the left, with an arrowhead.
+struct UndoArrow: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let w = rect.width
+        let h = rect.height
+        path.move(to: CGPoint(x: rect.minX + w * 0.42, y: rect.minY + h * 0.12))
+        path.addLine(to: CGPoint(x: rect.minX + w * 0.12, y: rect.minY + h * 0.36))
+        path.addLine(to: CGPoint(x: rect.minX + w * 0.42, y: rect.minY + h * 0.6))
+        path.move(to: CGPoint(x: rect.minX + w * 0.12, y: rect.minY + h * 0.36))
+        path.addLine(to: CGPoint(x: rect.minX + w * 0.6, y: rect.minY + h * 0.36))
+        path.addQuadCurve(to: CGPoint(x: rect.minX + w * 0.6, y: rect.minY + h * 0.88),
+                          control: CGPoint(x: rect.minX + w * 1.0, y: rect.minY + h * 0.62))
+        path.addLine(to: CGPoint(x: rect.minX + w * 0.3, y: rect.minY + h * 0.88))
+        return path
     }
 }

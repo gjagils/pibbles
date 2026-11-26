@@ -260,3 +260,88 @@ final class LogicPuzzleCodingTests: XCTestCase {
         XCTAssertEqual(puzzle.solution.count, 16)
     }
 }
+
+final class LogicReasonerTests: XCTestCase {
+    func testPairGapAndCountAreLevelOne() {
+        // 4 × 4, row 0: 1 1 _ _  → the third square is 0.
+        var grid = Array(repeating: -1, count: 16)
+        grid[0] = 1
+        grid[1] = 1
+        let pair = LogicReasoner.step(size: 4, grid: grid, maxLevel: 1)
+        XCTAssertEqual(pair?.cells, [2])
+        XCTAssertEqual(pair?.values, [0])
+        XCTAssertEqual(pair?.because, [0, 1])
+        XCTAssertEqual(pair?.level, 1)
+        // Gap: 0 _ 0.
+        grid = Array(repeating: -1, count: 16)
+        grid[4] = 0
+        grid[6] = 0
+        let gap = LogicReasoner.step(size: 4, grid: grid, maxLevel: 1)
+        XCTAssertEqual(gap?.cells, [5])
+        XCTAssertEqual(gap?.values, [1])
+        // Count: column 3 has both 1s (not adjacent, no gap of one): the rest is 0.
+        grid = Array(repeating: -1, count: 16)
+        grid[3] = 1
+        grid[15] = 1
+        let count = LogicReasoner.step(size: 4, grid: grid, maxLevel: 1)
+        XCTAssertEqual(count?.cells, [7, 11])
+        XCTAssertEqual(count?.values, [0, 0])
+    }
+
+    func testLineReasoningIsLevelTwo() {
+        // 6 wide, row 0: 0 _ _ _ _ _ with two more 0s … take 1 _ _ 1 _ _ : needs one more 1
+        // and three 0s: 1 0 0 1 0 0 would end fine, 1 0 0 1 1 0 has three 1s… count instead:
+        // row 0 = 0 0 1 _ _ _ needs one 0 and two 1s; 0 0 1 1 1 0 breaks, so the last is 1
+        // only in 0 0 1 0 1 1 and 0 0 1 1 0 1: the last square is always 1.
+        var grid = Array(repeating: -1, count: 36)
+        grid[0] = 0
+        grid[1] = 0
+        grid[2] = 1
+        XCTAssertNil(LogicReasoner.step(size: 6, grid: grid, maxLevel: 1))
+        let step = LogicReasoner.step(size: 6, grid: grid, maxLevel: 2)
+        XCTAssertEqual(step?.cells, [5])
+        XCTAssertEqual(step?.values, [1])
+        XCTAssertEqual(step?.level, 2)
+    }
+
+    func testNextRepairsAMistakeFirst() {
+        let puzzle = LogicGenerator.generate(weekday: 3, seed: "logic|2026-11-27", edition: 2)
+        var values = puzzle.givens
+        var open = 0
+        while values[open] != -1 { open += 1 }
+        values[open] = 1 - puzzle.solution[open]
+        let step = LogicReasoner.next(puzzle, values: values)
+        XCTAssertEqual(step?.isFix, true)
+        XCTAssertEqual(step?.cells, [open])
+        XCTAssertEqual(step?.values, [puzzle.solution[open]])
+        XCTAssertNil(LogicReasoner.next(puzzle, values: puzzle.solution))
+    }
+
+    func testEditionTwoIsSixWideAndReasonedOutAtTheWeekdayLevel() {
+        for weekday in 0..<7 {
+            for seed in ["logic|2026-11-27", "logic|2026-12-01", "x"] {
+                let puzzle = LogicGenerator.generate(weekday: weekday, seed: seed, edition: 2)
+                XCTAssertEqual(puzzle.size, 6)
+                XCTAssertTrue(LogicRules.isSolved(puzzle, values: puzzle.solution))
+                let grade = LogicReasoner.grade(size: 6, givens: puzzle.givens, maxLevel: LogicGenerator.logicalLevels[weekday])
+                XCTAssertNotNil(grade)
+                XCTAssertEqual(LogicSolver.countSolutions(size: 6, givens: puzzle.givens, limit: 2), 1)
+                // Following the hints from the givens solves the puzzle.
+                var values = puzzle.givens
+                var guardCount = 0
+                while let step = LogicReasoner.next(puzzle, values: values), guardCount < 100 {
+                    XCTAssertTrue(step.level <= LogicGenerator.logicalLevels[weekday])
+                    for k in 0..<step.cells.count { values[step.cells[k]] = step.values[k] }
+                    guardCount += 1
+                }
+                XCTAssertEqual(values, puzzle.solution)
+            }
+        }
+    }
+
+    func testEditionTwoFingerprint() {
+        let puzzle = LogicGenerator.generate(weekday: 4, seed: "logic|2026-11-27", edition: 2)
+        // Recorded on 26 November 2026; the Kotlin translation must give the same.
+        XCTAssertEqual(puzzle.givens, [0, -1, -1, -1, -1, 0, -1, -1, 1, -1, -1, -1, -1, -1, -1, 0, -1, 0, -1, -1, -1, -1, -1, -1, 0, 0, -1, 1, -1, -1, -1, -1, -1, 1, -1, -1])
+    }
+}

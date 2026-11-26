@@ -28,6 +28,36 @@ public enum LogicGenerator {
         return build(size: size, seed: seed, keep: keep)
     }
 
+    /// Edition 2 (from 27 November 2026): 6 × 6 all week. A given is only taken away when the
+    /// puzzle can still be reasoned out (`LogicReasoner`) with steps up to the weekday's
+    /// level; the easy days keep a few extra givens.
+    public static let logicalSize = 6
+    static let logicalKeep: [Int] = [6, 4, 2, 0, 0, 0, 0]
+    static let logicalLevels: [Int] = [1, 1, 1, 1, 1, 2, 2]
+
+    public static func generate(weekday: Int, seed: String, edition: Int) -> LogicPuzzle {
+        if edition < 2 { return generate(weekday: weekday, seed: seed) }
+        let day = ((weekday % 7) + 7) % 7
+        let size = logicalSize
+        let random = SeededRandom(seed: StringHash.fnv1a("logic2|\(day)|\(seed)"))
+        let count = size * size
+        var solution = fallbackGrid(size: size)
+        if let grid = LogicSolver.randomFullGrid(size: size, random: random, budget: fullGridBudget) {
+            solution = grid
+        }
+        let order = NumbersGenerator.shuffled(Array(0..<count), random)
+        var givens = solution
+        let tries = max(0, count - logicalKeep[day])
+        for step in 0..<tries {
+            let index = order[step]
+            givens[index] = -1
+            if LogicReasoner.grade(size: size, givens: givens, maxLevel: logicalLevels[day]) == nil {
+                givens[index] = solution[index]
+            }
+        }
+        return LogicPuzzle(size: size, givens: givens, solution: solution)
+    }
+
     /// The same puzzle as `generate` for this size and seed, without extra givens.
     static func minimalGivens(size: Int, seed: String) -> LogicPuzzle {
         return build(size: size, seed: seed, keep: 0)

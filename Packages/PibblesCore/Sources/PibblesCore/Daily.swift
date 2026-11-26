@@ -10,7 +10,8 @@ public enum Daily {
 
     public static func logic(day: Int) -> LogicPuzzle {
         return LogicGenerator.generate(weekday: PuzzleCalendar.weekday(day: day),
-                                       seed: PuzzleKind.logic.seed(dateKey: PuzzleCalendar.dateKey(day: day)))
+                                       seed: PuzzleKind.logic.seed(dateKey: PuzzleCalendar.dateKey(day: day)),
+                                       edition: PuzzleEdition.of(day: day))
     }
 
     public static func patterns(day: Int) -> PatternsPuzzle {
@@ -21,6 +22,21 @@ public enum Daily {
     public static func numbers(day: Int) -> NumbersPuzzle {
         return NumbersGenerator.generate(weekday: PuzzleCalendar.weekday(day: day),
                                          seed: PuzzleKind.numbers.seed(dateKey: PuzzleCalendar.dateKey(day: day)))
+    }
+
+    public static func stars(day: Int) -> StarsPuzzle {
+        return StarsGenerator.generate(weekday: PuzzleCalendar.weekday(day: day),
+                                       seed: PuzzleKind.stars.seed(dateKey: PuzzleCalendar.dateKey(day: day)))
+    }
+
+    public static func links(day: Int) -> LinksPuzzle {
+        return LinksGenerator.generate(weekday: PuzzleCalendar.weekday(day: day),
+                                       seed: PuzzleKind.links.seed(dateKey: PuzzleCalendar.dateKey(day: day)))
+    }
+
+    public static func sums(day: Int) -> SumsPuzzle {
+        return SumsGenerator.generate(weekday: PuzzleCalendar.weekday(day: day),
+                                      seed: PuzzleKind.sums.seed(dateKey: PuzzleCalendar.dateKey(day: day)))
     }
 
     /// "Easy", "Medium" or "Hard" for a weekday: Monday–Tuesday, Wednesday–Friday, weekend.

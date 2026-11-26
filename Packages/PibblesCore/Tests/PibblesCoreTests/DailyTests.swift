@@ -10,11 +10,21 @@ final class DailyTests: XCTestCase {
     }
 
     func testOtherKindsFollowTheWeekday() {
-        let monday = PuzzleCalendar.dayNumber(year: 2026, month: 11, day: 23)
+        // A week of the first edition (before 27 November 2026).
+        let monday = PuzzleCalendar.dayNumber(year: 2026, month: 11, day: 16)
         XCTAssertEqual(Daily.logic(day: monday).size, 6)
         XCTAssertEqual(Daily.patterns(day: monday).size, 5)
         XCTAssertEqual(Daily.numbers(day: monday).size, 4)
         XCTAssertEqual(Daily.logic(day: monday + 6).size, 8)
+    }
+
+    func testEditionTwoStartsOnFriday27November() {
+        let friday = PuzzleCalendar.dayNumber(year: 2026, month: 11, day: 27)
+        XCTAssertEqual(PuzzleEdition.logicalFromDay, friday)
+        XCTAssertEqual(PuzzleEdition.of(day: friday - 1), 1)
+        XCTAssertEqual(PuzzleEdition.of(day: friday), 2)
+        // Duo stays 6 × 6 all week.
+        XCTAssertEqual(Daily.logic(day: friday + 2).size, 6)
     }
 
     func testDifficultyNames() {
