@@ -464,3 +464,524 @@ final class LinksGeneratorTests: XCTestCase {
         XCTAssertFalse(text.contains("colourCount"))
     }
 }
+
+final class LinksReasonerTests: XCTestCase {
+    private func emptyLines(_ puzzle: LinksPuzzle) -> [[Int]] {
+        var lines = [[Int]]()
+        for _ in puzzle.solution { lines.append([Int]()) }
+        return lines
+    }
+
+    /// Follows `next` from the given lines to the end; returns the steps taken.
+    private func follow(_ puzzle: LinksPuzzle, from start: [[Int]], label: String) -> [HintStep] {
+        var lines = start
+        var steps = [HintStep]()
+        while steps.count < 200 {
+            guard let step = LinksReasoner.next(puzzle, lines: lines) else { break }
+            steps.append(step)
+            lines = LinksReasoner.apply(step, to: lines)
+        }
+        XCTAssertTrue(LinksRules.isSolved(puzzle, paths: lines), label)
+        return steps
+    }
+
+    func testJoinsALineEndNextToItsDot() {
+        guard let step = LinksReasoner.next(rowsPuzzle, lines: [[0, 1], [Int](), [Int]()]) else {
+            XCTFail("no step")
+            return
+        }
+        XCTAssertEqual(step.values, [0, 2])
+        XCTAssertEqual(step.cells, [2])
+        XCTAssertEqual(step.level, 1)
+        XCTAssertFalse(step.isFix)
+        XCTAssertTrue(step.english.contains("next to its own dot"))
+        XCTAssertEqual(LinksReasoner.apply(step, to: [[0, 1], [Int](), [Int]()]), [[0, 1, 2], [Int](), [Int]()])
+        // A line drawn from the other dot grows at its own end.
+        let other = LinksReasoner.next(rowsPuzzle, lines: [[2, 1], [Int](), [Int]()])
+        XCTAssertEqual(other?.values, [0, 2])
+        XCTAssertEqual(other?.cells, [0])
+    }
+
+    func testJoinsDotsThatAreNeighbours() {
+        let puzzle = LinksPuzzle(size: 2, ends: [0, 0, 1, 1], solution: [[0, 1], [2, 3]])
+        let step = LinksReasoner.next(puzzle, lines: [[Int](), [Int]()])
+        XCTAssertEqual(step?.values, [0, 0])
+        XCTAssertEqual(step?.cells, [0, 1])
+        XCTAssertEqual(step?.level, 1)
+        XCTAssertTrue(step?.dutch.contains("naast elkaar") ?? false)
+    }
+
+    func testOneWayRunsOnWhileThereIsOneWay() {
+        // The dot at 0 has the square 1 only (3 is another dot); from 1 the line meets its dot.
+        let step = LinksReasoner.next(rowsPuzzle, lines: [[Int](), [Int](), [Int]()])
+        XCTAssertEqual(step?.values, [0, 0])
+        XCTAssertEqual(step?.cells, [0, 1, 2])
+        XCTAssertEqual(step?.because, [0])
+        XCTAssertEqual(step?.level, 1)
+        XCTAssertEqual(step?.dutch, "Vanaf deze stip kan de lijn maar één kant op.")
+        // A line that only holds its dot counts as not started.
+        XCTAssertEqual(LinksReasoner.next(rowsPuzzle, lines: [[2], [Int](), [Int]()])?.cells, [0, 1, 2])
+    }
+
+    func testOneWayBecauseALineNeverRunsAlongsideItself() {
+        // 0 0 0      The line 0-1-2-5 could go to 4 or 8, but 4 lies next to 1.
+        // . . 0
+        // 0 . .
+        let ends = [0, -1, -1, -1, -1, -1, 0, -1, -1]
+        guard let board = LinksReasoner.board(size: 3, ends: ends, lines: [[0, 1, 2, 5]]) else {
+            XCTFail("no board")
+            return
+        }
+        let nb = LinksReasoner.table(3)
+        let raw = LinksReasoner.easy(nb, 3, board)
+        XCTAssertEqual(raw, [2, 0, 5, 8, 7, 6])
+        let step = LinksReasoner.describe(nb, 3, board, raw)
+        XCTAssertEqual(step.cells, [8, 7, 6])
+        XCTAssertEqual(step.level, 1)
+        XCTAssertTrue(step.english.contains("never runs alongside itself"))
+    }
+
+    func testPassageThroughACorner() {
+        // . 0 . .     The corner 0 has two neighbours: the dot at 1 and the square 4.
+        // . . . .
+        // . . . .
+        // . . 0 .
+        var ends = Array(repeating: -1, count: 16)
+        ends[1] = 0
+        ends[14] = 0
+        guard let board = LinksReasoner.board(size: 4, ends: ends, lines: [[Int]()]) else {
+            XCTFail("no board")
+            return
+        }
+        let nb = LinksReasoner.table(4)
+        let raw = LinksReasoner.easy(nb, 4, board)
+        XCTAssertEqual(raw, [3, 0, 1, 0])
+        let step = LinksReasoner.describe(nb, 4, board, raw)
+        XCTAssertEqual(step.cells, [0])
+        XCTAssertEqual(step.because, [0])
+        XCTAssertEqual(step.level, 1)
+        XCTAssertTrue(step.dutch.contains("hoekvak"))
+    }
+
+    func testPassageThroughASquareWithTwoOpenNeighbours() {
+        // 1 1 . .     Square 4 has the finished line above it: left are the dot at 5 and
+        // . 0 . .     the square 8, so the line from 5 enters it.
+        // . . . .
+        // . . . 0
+        var ends = Array(repeating: -1, count: 16)
+        ends[0] = 1
+        ends[1] = 1
+        ends[5] = 0
+        ends[15] = 0
+        guard let board = LinksReasoner.board(size: 4, ends: ends, lines: [[Int](), [0, 1]]) else {
+            XCTFail("no board")
+            return
+        }
+        let nb = LinksReasoner.table(4)
+        let raw = LinksReasoner.easy(nb, 4, board)
+        XCTAssertEqual(raw, [3, 0, 5, 4])
+        let step = LinksReasoner.describe(nb, 4, board, raw)
+        XCTAssertEqual(step.because, [4])
+        XCTAssertTrue(step.english.contains("two open neighbours"))
+    }
+
+    func testLookAheadSquareClosedIn() {
+        // 0 0 .     The line 0-1 can go right or down. Down leaves the corner 2 with one
+        // . . .     open neighbour.
+        // . . 0
+        let ends = [0, -1, -1, -1, -1, -1, -1, -1, 0]
+        guard let board = LinksReasoner.board(size: 3, ends: ends, lines: [[0, 1]]) else {
+            XCTFail("no board")
+            return
+        }
+        let nb = LinksReasoner.table(3)
+        XCTAssertEqual(LinksReasoner.tried(nb, 3, board, 0, 1, 4, false), [1, 2])
+        XCTAssertEqual(LinksReasoner.tried(nb, 3, board, 0, 1, 2, false), [Int]())
+        guard let step = LinksReasoner.look(nb, 3, board, 2) else {
+            XCTFail("no step")
+            return
+        }
+        XCTAssertEqual(step.values, [0, 1])
+        XCTAssertEqual(step.cells, [2])
+        XCTAssertEqual(step.because, [2])
+        XCTAssertEqual(step.level, 2)
+        XCTAssertEqual(step.english, "If this line goes down, this square gets closed in. So it goes right.")
+        XCTAssertEqual(step.dutch, "Gaat deze lijn omlaag, dan raakt dit vak ingesloten. Dus gaat hij naar rechts.")
+    }
+
+    func testLookAheadPocketNoLineCanFill() {
+        // 0 . 0     From the dot at 0: right joins the other dot at once and leaves the
+        // . . .     rest of the board to no line.
+        // . . .
+        let ends = [0, -1, 0, -1, -1, -1, -1, -1, -1]
+        guard let board = LinksReasoner.board(size: 3, ends: ends, lines: [[Int]()]) else {
+            XCTFail("no board")
+            return
+        }
+        let nb = LinksReasoner.table(3)
+        XCTAssertEqual(LinksReasoner.tried(nb, 3, board, 0, 0, 1, false), [4, 3, 4, 5, 6, 7, 8])
+        guard let step = LinksReasoner.look(nb, 3, board, 2) else {
+            XCTFail("no step")
+            return
+        }
+        XCTAssertEqual(step.values, [0, 0])
+        XCTAssertEqual(step.cells, [3])
+        XCTAssertEqual(step.because, [3, 4, 5, 6, 7, 8])
+        XCTAssertEqual(step.level, 2)
+        XCTAssertEqual(step.english, "If this line goes right, these squares are cut off and no line can fill them. So it goes down.")
+    }
+
+    func testProblemsSeenAtAGlance() {
+        let nb = LinksReasoner.table(3)
+        // 0 . 1     Nothing wrong: the dots of 1 are neighbours and join each other.
+        // . . 1
+        // . . 0
+        let fine = LinksReasoner.board(size: 3, ends: [0, -1, 1, -1, -1, 1, -1, -1, 0], lines: [[Int](), [Int]()])
+        XCTAssertEqual(LinksReasoner.problem(nb, fine ?? [Int](), 9), [Int]())
+        // 1 0 2     The dot of 1 in the corner has no way out behind the line 1-4-3.
+        // 0 0 .
+        // 2 . 1
+        let stuck = LinksReasoner.board(size: 3, ends: [1, 0, 2, 0, -1, -1, 2, -1, 1], lines: [[1, 4, 3], [Int](), [Int]()])
+        XCTAssertEqual(LinksReasoner.problem(nb, stuck ?? [Int](), 9), [2, 0])
+        // 1 0 1 .     The line down the second column cuts the two dots of 1 off from
+        // . 0 . .     each other.
+        // . 0 . .
+        // 2 0 2 .
+        var ends = Array(repeating: -1, count: 16)
+        ends[0] = 1
+        ends[2] = 1
+        ends[12] = 2
+        ends[14] = 2
+        ends[1] = 0
+        ends[13] = 0
+        let cut = LinksReasoner.board(size: 4, ends: ends, lines: [[1, 5, 9, 13], [Int](), [Int]()])
+        XCTAssertEqual(LinksReasoner.problem(LinksReasoner.table(4), cut ?? [Int](), 16), [3, 0, 2])
+    }
+
+    func testRepairsALineThatLeavesTheSolution() {
+        // The line 0-1 lies next to its dot at 2 and went down instead.
+        let lines = [[0, 1, 4], [Int](), [Int]()]
+        guard let step = LinksReasoner.next(rowsPuzzle, lines: lines) else {
+            XCTFail("no step")
+            return
+        }
+        XCTAssertTrue(step.isFix)
+        XCTAssertEqual(step.values, [0, 1])
+        XCTAssertEqual(step.cells, [1])
+        XCTAssertEqual(step.because, [2])
+        XCTAssertTrue(step.dutch.contains("naast zijn eigen stip"))
+        XCTAssertEqual(LinksReasoner.apply(step, to: lines), [[0, 1], [Int](), [Int]()])
+        // Nothing to reason from (a line over another colour's dot): the bare statement, back
+        // to the dot.
+        let early = [[Int](), [5, 2], [Int]()]
+        let second = LinksReasoner.next(rowsPuzzle, lines: early)
+        XCTAssertEqual(second?.isFix, true)
+        XCTAssertEqual(second?.values, [1, 0])
+        XCTAssertEqual(second?.because, [2])
+        if let second {
+            XCTAssertEqual(LinksReasoner.apply(second, to: early), [[Int](), [5], [Int]()])
+        }
+        // A right line from the second dot is left alone.
+        XCTAssertEqual(LinksReasoner.next(rowsPuzzle, lines: [[2, 1, 0], [5, 4], [Int]()])?.isFix, false)
+        // Nothing to do on a solved board.
+        XCTAssertNil(LinksReasoner.next(rowsPuzzle, lines: [[2, 1, 0], [3, 4, 5], [8, 7, 6]]))
+    }
+
+    private func has(_ list: [Int], _ cell: Int) -> Bool {
+        for value in list {
+            if value == cell { return true }
+        }
+        return false
+    }
+
+    /// 4 × 4, one colour per row.
+    private func rows4() -> LinksPuzzle {
+        var ends = Array(repeating: -1, count: 16)
+        var solution = [[Int]]()
+        for row in 0..<4 {
+            ends[row * 4] = row
+            ends[row * 4 + 3] = row
+            solution.append([row * 4, row * 4 + 1, row * 4 + 2, row * 4 + 3])
+        }
+        return LinksPuzzle(size: 4, ends: ends, solution: solution)
+    }
+
+    func testRepairSaysWhyTheWrongTurnFails() {
+        let puzzle = rows4()
+        // 0 0 . 0     The line of the top row turns down: the dot at 4 is walled in.
+        // 1 0 . 1
+        let lines = [[0, 1, 5], [Int](), [Int](), [Int]()]
+        guard let step = LinksReasoner.next(puzzle, lines: lines) else {
+            XCTFail("no step")
+            return
+        }
+        XCTAssertTrue(step.isFix)
+        XCTAssertEqual(step.values, [0, 1])
+        XCTAssertEqual(step.cells, [1])
+        XCTAssertEqual(step.because, [4])
+        XCTAssertEqual(step.english, "If this line goes down here, this line end has no way out. So it is cut back.")
+        XCTAssertEqual(step.dutch, "Gaat deze lijn hier omlaag, dan kan dit uiteinde geen kant meer op. Daarom is hij ingekort.")
+        XCTAssertEqual(LinksReasoner.apply(step, to: lines), [[0, 1], [Int](), [Int](), [Int]()])
+        // The wrong turn itself shows nothing yet, the line as drawn does: 9 . . 8 → the
+        // line 4-5-9-13 leaves the dots of the third row apart.
+        let later = [[Int](), [4, 5, 9, 13], [Int](), [Int]()]
+        guard let whole = LinksReasoner.next(puzzle, lines: later) else {
+            XCTFail("no step")
+            return
+        }
+        XCTAssertTrue(whole.isFix)
+        XCTAssertEqual(whole.values, [1, 1])
+        XCTAssertFalse(whole.because.isEmpty)
+        XCTAssertFalse(whole.english.contains("does not lead to its dot"), whole.english)
+    }
+
+    /// Every wrong turn from a right piece of line is repaired, nearly always with a reason
+    /// and the squares that show it.
+    func testRepairsOnGeneratedPuzzlesAreExplained() {
+        var turns = 0
+        var explained = 0
+        for weekday in [1, 3, 6] {
+            let puzzle = LinksGenerator.generate(weekday: weekday, seed: "links|repair", edition: 2)
+            let size = puzzle.size
+            let nb = LinksReasoner.table(size)
+            var colour = 0
+            while colour < puzzle.solution.count {
+                let wanted = puzzle.solution[colour]
+                var length = 1
+                while length < wanted.count {
+                    var d = 0
+                    while d < 4 {
+                        let wrong = nb[wanted[length - 1] * 4 + d]
+                        d += 1
+                        var free = wrong >= 0 && puzzle.ends[max(wrong, 0)] < 0
+                        // Other lines are finished on every second try.
+                        var lines = [[Int]]()
+                        var other = 0
+                        while other < puzzle.solution.count {
+                            if other == colour {
+                                var line = [Int]()
+                                for index in 0..<length { line.append(wanted[index]) }
+                                line.append(wrong)
+                                lines.append(line)
+                            } else if (length + d) % 2 == 0 && !has(puzzle.solution[other], wrong) {
+                                lines.append(puzzle.solution[other])
+                            } else {
+                                lines.append([Int]())
+                            }
+                            other += 1
+                        }
+                        if has(wanted, wrong) { free = false }
+                        if !free { continue }
+                        turns += 1
+                        guard let step = LinksReasoner.next(puzzle, lines: lines) else {
+                            XCTFail("no step")
+                            continue
+                        }
+                        XCTAssertTrue(step.isFix)
+                        XCTAssertEqual(step.values, [colour, length - 1])
+                        XCTAssertEqual(LinksReasoner.apply(step, to: lines)[colour].count, length)
+                        XCTAssertTrue(step.english.count <= 140 && step.dutch.count <= 140, step.dutch)
+                        XCTAssertFalse(step.because.isEmpty)
+                        if !step.english.contains("does not lead to its dot") { explained += 1 }
+                    }
+                    length += 1
+                }
+                colour += 1
+            }
+        }
+        print("LINKS REPAIRS explained \(explained) of \(turns)")
+        XCTAssertTrue(turns > 50)
+        XCTAssertTrue(explained * 10 >= turns * 8)
+    }
+
+    func testApplyCutsAnotherLineOnTheNewSquares() {
+        let step = HintStep(cells: [1, 2], values: [0, 1], because: [Int](), english: "", dutch: "", level: 1)
+        XCTAssertEqual(LinksReasoner.apply(step, to: [[0, 3], [5, 4, 1], [Int]()]), [[0, 1, 2], [5, 4], [Int]()])
+    }
+
+    func testGrade() {
+        let grade = LinksReasoner.grade(size: 3, ends: rowsPuzzle.ends, maxLevel: 1)
+        XCTAssertEqual(grade?.level, 1)
+        XCTAssertEqual(grade?.steps, 3)
+        XCTAssertEqual(grade?.hardSteps, 0)
+        // Malformed dots.
+        XCTAssertNil(LinksReasoner.grade(size: 3, ends: [0, -1, -1, -1, -1, -1, -1, -1, -1], maxLevel: 3))
+    }
+
+    /// Unique, level 3: the reasoner needs the moves that follow a try.
+    func testLevelThreeFollowsTheForcedMoves() {
+        let ends = [0, 1, -1, -1, 1, -1, -1, -1, -1, -1, 2, -1, -1, -1, -1, -1, 3, 2, -1, 0, -1, -1, -1, -1, 3]
+        let puzzle = LinksPuzzle(size: 5, ends: ends,
+                                 solution: [[0, 5, 6, 7, 8, 9, 14, 19], [1, 2, 3, 4], [10, 15, 20, 21, 22, 17],
+                                            [16, 11, 12, 13, 18, 23, 24]])
+        XCTAssertEqual(LinksSolver.countSolutions(size: 5, ends: ends, limit: 2), 1)
+        XCTAssertNil(LinksReasoner.grade(size: 5, ends: ends, maxLevel: 2))
+        XCTAssertEqual(LinksReasoner.grade(size: 5, ends: ends, maxLevel: 3)?.level, 3)
+        var followed = 0
+        for step in follow(puzzle, from: emptyLines(puzzle), label: "level 3") {
+            XCTAssertFalse(step.isFix)
+            if step.level == 3 {
+                followed += 1
+                XCTAssertTrue(step.english.contains("moves that must follow"), step.english)
+            }
+        }
+        XCTAssertTrue(followed > 0)
+    }
+
+    /// Unique, but beyond the reasoner: the last resort gives the solution's next square.
+    func testLastResortNeverLeavesAnUnfinishedBoardWithoutAStep() {
+        let ends = [-1, -1, -1, -1, 0, -1, 1, -1, -1, -1, -1, -1, 0, 2, -1, -1, -1, -1, -1, -1, 2, 1, -1, -1, -1]
+        let puzzle = LinksPuzzle(size: 5, ends: ends,
+                                 solution: [[4, 3, 2, 1, 0, 5, 10, 11, 12], [6, 7, 8, 9, 14, 19, 24, 23, 22, 21],
+                                            [13, 18, 17, 16, 15, 20]])
+        XCTAssertEqual(LinksSolver.countSolutions(size: 5, ends: ends, limit: 2), 1)
+        XCTAssertNil(LinksReasoner.grade(size: 5, ends: ends, maxLevel: 3))
+        var resorts = 0
+        for step in follow(puzzle, from: emptyLines(puzzle), label: "last resort") {
+            XCTAssertFalse(step.isFix)
+            if step.english.contains("With the rest of the board") {
+                resorts += 1
+                XCTAssertEqual(step.level, 3)
+            }
+        }
+        XCTAssertTrue(resorts > 0)
+        // Also from lines the player drew from the other dots.
+        for step in follow(puzzle, from: [[12, 11], [21, 22, 23], [20, 15]], label: "other dots") {
+            XCTAssertFalse(step.isFix)
+        }
+    }
+
+    /// Every step the reasoner takes on any puzzle is forced: when it solves a random cover,
+    /// that is the cover, and the solver finds no second solution.
+    func testReasonerIsSound() {
+        let random = SeededRandom(seed: StringHash.fnv1a("links-sound"))
+        var solved = 0
+        var round = 0
+        while round < 120 {
+            round += 1
+            let size = 5 + round % 2
+            guard let paths = LinksGenerator.cover(size: size, average: 6, random: random) else { continue }
+            let puzzle = LinksGenerator.puzzleFrom(size: size, paths: paths)
+            let result = LinksReasoner.solve(size: size, ends: puzzle.ends, maxLevel: 3, maxHard: size * size)
+            if result.isEmpty { continue }
+            solved += 1
+            var owner = Array(repeating: -1, count: size * size)
+            var colour = 0
+            while colour < puzzle.solution.count {
+                for cell in puzzle.solution[colour] { owner[cell] = colour }
+                colour += 1
+            }
+            var index = 0
+            while index < owner.count {
+                XCTAssertEqual(result[3 + index], owner[index], "\(puzzle.ends)")
+                index += 1
+            }
+            XCTAssertEqual(LinksSolver.countSolutions(size: size, ends: puzzle.ends, limit: 2), 1, "\(puzzle.ends)")
+        }
+        XCTAssertTrue(solved > 20)
+    }
+}
+
+/// Edition 2: puzzles that can be reasoned out within the weekday's limits.
+final class LinksLogicalGeneratorTests: XCTestCase {
+    func testOlderEditionIsUnchanged() {
+        for weekday in [0, 3, 6] {
+            XCTAssertEqual(LinksGenerator.generate(weekday: weekday, seed: "links|2026-11-25", edition: 1),
+                           LinksGenerator.generate(weekday: weekday, seed: "links|2026-11-25"))
+        }
+    }
+
+    func testDailyTakesTheEditionOfTheDay() {
+        let first = PuzzleEdition.logicalFromDay
+        for day in [first - 1, first, first + 3] {
+            let seed = PuzzleKind.links.seed(dateKey: PuzzleCalendar.dateKey(day: day))
+            let weekday = PuzzleCalendar.weekday(day: day)
+            XCTAssertEqual(Daily.links(day: day),
+                           LinksGenerator.generate(weekday: weekday, seed: seed, edition: PuzzleEdition.of(day: day)))
+        }
+        XCTAssertEqual(PuzzleEdition.of(day: first - 1), 1)
+        XCTAssertEqual(PuzzleEdition.of(day: first), 2)
+    }
+
+    /// Following `next` from the bare dots solves every weekday's puzzle, with steps within
+    /// the weekday's level and number of harder steps; the solver confirms one solution.
+    func testEveryWeekdayIsReasonedOutWithinItsLimits() {
+        for weekday in 0..<7 {
+            for seed in ["links|2026-11-30", "links|2027-03-14", "a", "b"] {
+                let label = "\(weekday) \(seed)"
+                let puzzle = LinksGenerator.generate(weekday: weekday, seed: seed, edition: 2)
+                let size = LinksGenerator.sizes[weekday]
+                XCTAssertEqual(puzzle.size, size, label)
+                XCTAssertNotEqual(puzzle, LinksGenerator.fallback(size: size), label)
+                let colours = puzzle.colourCount
+                XCTAssertTrue(colours >= LinksGenerator.logicalMinColours[weekday], label)
+                XCTAssertTrue(colours <= LinksGenerator.logicalMaxColours[weekday] && colours <= 8, label)
+                XCTAssertTrue(LinksRules.isSolved(puzzle, paths: puzzle.solution), label)
+                XCTAssertEqual(LinksSolver.countSolutions(size: size, ends: puzzle.ends, limit: 2), 1, label)
+
+                var lines = [[Int]]()
+                for _ in puzzle.solution { lines.append([Int]()) }
+                var steps = 0
+                var hard = 0
+                while steps < 200 {
+                    guard let step = LinksReasoner.next(puzzle, lines: lines) else { break }
+                    XCTAssertFalse(step.isFix, label)
+                    XCTAssertTrue(step.level <= LinksGenerator.logicalLevels[weekday], label)
+                    XCTAssertTrue(step.english.count <= 140 && step.dutch.count <= 140, step.english)
+                    if step.level > 1 { hard += 1 }
+                    lines = LinksReasoner.apply(step, to: lines)
+                    steps += 1
+                }
+                XCTAssertTrue(LinksRules.isSolved(puzzle, paths: lines), label)
+                XCTAssertTrue(hard >= LinksGenerator.logicalMinHard[weekday], label)
+                XCTAssertTrue(hard <= LinksGenerator.logicalMaxHard[weekday], label)
+                let grade = LinksReasoner.grade(size: size, ends: puzzle.ends, maxLevel: 2)
+                XCTAssertEqual(grade?.steps, steps, label)
+                XCTAssertEqual(grade?.hardSteps, hard, label)
+            }
+        }
+    }
+
+    func testSameSeedGivesTheSamePuzzle() {
+        XCTAssertEqual(LinksGenerator.generate(weekday: 4, seed: "abc", edition: 2),
+                       LinksGenerator.generate(weekday: 4, seed: "abc", edition: 2))
+        XCTAssertNotEqual(LinksGenerator.generate(weekday: 4, seed: "abc", edition: 2),
+                          LinksGenerator.generate(weekday: 4, seed: "abd", edition: 2))
+        XCTAssertEqual(LinksGenerator.generate(weekday: 9, seed: "x", edition: 2).size, 7)
+    }
+
+    /// Recorded from a Swift run; the same test runs in Kotlin through Skip. Monday 30
+    /// November … Sunday 6 December 2026. Changing the generator, the reasoner's techniques
+    /// or their order changes these puzzles: record anew.
+    func testFingerprintPerWeekday() {
+        let expected: [[Int]] = [
+            [-1, 0, -1, -1, -1, -1, 1, -1, 2, 1, -1, -1, 0, -1, 2, 3, -1, -1, -1, -1, 4, -1, -1, 4, 3],
+            [-1, -1, -1, 0, 1, 0, -1, -1, -1, -1, 2, 1, 3, -1, -1, -1, -1, -1, 4, -1, 2, 4, 3, -1, -1],
+            [0, 1, -1, 2, 3, -1, -1, -1, 1, -1, 4, -1, 5, -1, -1, 2, -1, 3, -1, 6, 0, 6, -1, -1, -1, -1, -1, -1, 7, -1, -1, 5, 7, -1, -1, 4],
+            [-1, -1, -1, -1, 0, -1, -1, 1, -1, 2, 3, -1, -1, -1, -1, 1, -1, -1, 4, -1, -1, 5, -1, 0, -1, 2, -1, 3, -1, 5, -1, 4, -1, -1, -1, -1],
+            [0, -1, -1, -1, -1, 1, 2, -1, -1, -1, -1, -1, -1, -1, -1, 3, 4, 3, -1, 0, -1, -1, -1, 5, -1, 1, -1, -1, 5, -1, -1, -1, 2, -1, -1, 4],
+            [-1, -1, -1, -1, -1, -1, -1, -1, -1, 0, 1, -1, 2, -1, -1, -1, 3, -1, -1, -1, -1, -1, -1, -1, 4, -1, -1, 4, -1, -1, 3, 0, 2, -1, 5, 1, -1, -1, -1, 5, -1, 6, 6, -1, -1, -1, -1, -1, -1],
+            [-1, -1, 0, 1, -1, 2, -1, -1, -1, -1, 3, -1, -1, -1, -1, -1, -1, 4, 5, 1, -1, -1, -1, -1, 6, -1, 5, -1, -1, 3, -1, -1, 6, 7, -1, -1, 4, -1, 7, -1, -1, -1, -1, 0, 2, -1, -1, -1, -1]
+        ]
+        let monday = PuzzleCalendar.dayNumber(year: 2026, month: 11, day: 30)
+        for weekday in 0..<7 {
+            XCTAssertEqual(Daily.links(day: monday + weekday).ends, expected[weekday], "weekday \(weekday)")
+        }
+    }
+
+    func testGenerationTime() {
+        var weekday = 0
+        while weekday < 7 {
+            let start = Date()
+            var round = 0
+            while round < 20 {
+                _ = LinksGenerator.generate(weekday: weekday, seed: "time|\(round)", edition: 2)
+                round += 1
+            }
+            let microseconds = Int(Date().timeIntervalSince(start) * 1000000.0) / 20
+            print("LINKS2 TIMING weekday \(weekday) size \(LinksGenerator.sizes[weekday]): \(microseconds) us per puzzle")
+            XCTAssertLessThan(microseconds, 5000000)
+            weekday += 1
+        }
+    }
+}

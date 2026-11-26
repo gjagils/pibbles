@@ -14,6 +14,13 @@ struct LinksBoardView: View {
     @State var colour = -1
     @State var hints = 0
     @State var reported = false
+    /// Lines before each move, newest last: one step back pops the last one. A whole drag
+    /// (finger down to finger up) is one move.
+    @State var history = [[[Int]]]()
+    /// The lines when the finger went down; empty while no drag is going on.
+    @State var dragFrom = [[Int]]()
+    /// The last hint, while its reason is on screen.
+    @State var step: HintStep? = nil
 
     init(puzzle: LinksPuzzle, width: Double, height: Double, model: PlayModel, onSolved: @escaping (Int, String) -> Void) {
         self.puzzle = puzzle
@@ -66,18 +73,26 @@ struct LinksBoardView: View {
                     .onChanged { value in moved(x: value.location.x, y: value.location.y) }
                     .onEnded { _ in
                         colour = -1
+                        if !dragFrom.isEmpty && dragFrom != paths { remember(dragFrom) }
+                        dragFrom = [[Int]]()
                         check()
                     }
             )
-            Text(T.s("Drag from a dot. Drag back over a line to shorten it.", "Sleep vanaf een stip. Sleep terug over een lijn om hem in te korten."))
-                .font(PibblesStyle.text(13.0))
-                .foregroundStyle(PibblesStyle.muted)
-            BoardControls(hints: hints, onHint: { hint() }, onClear: {
+            // The reason of a hint takes the room of the instruction, so the board stays put.
+            if step == nil {
+                Text(T.s("Drag from a dot. Drag back over a line to shorten it.", "Sleep vanaf een stip. Sleep terug over een lijn om hem in te korten."))
+                    .font(PibblesStyle.text(13.0))
+                    .foregroundStyle(PibblesStyle.muted)
+            }
+            BoardControls(hints: hints, canUndo: !history.isEmpty && !reported, step: step, onHint: { hint() }, onUndo: { undo() }, onClear: {
                 var empty = [[Int]]()
                 for _ in puzzle.solution { empty.append([Int]()) }
+                if reported || paths == empty { return }
+                remember(paths)
                 paths = empty
+                step = nil
                 persist()
-            })
+            }, onDismiss: { step = nil })
         }
     }
 
@@ -115,10 +130,21 @@ struct LinksBoardView: View {
         }
         let lineColor = mine >= 0 ? PibblesStyle.pieceColor(mine) : Color.clear
         let thickness = cellSize * 0.3
+        // The last hint: its new squares get a ring, the squares of its reason a tint.
+        let hinted = step?.cells.contains(index) ?? false
+        let reason = step?.because.contains(index) ?? false
         return ZStack {
             Rectangle()
                 .fill(mine >= 0 ? PibblesStyle.pieceColor(mine).opacity(0.18) : PibblesStyle.cell)
+            if reason {
+                Rectangle().fill(PibblesStyle.mustard.opacity(0.4))
+            }
             Rectangle().stroke(PibblesStyle.muted.opacity(0.45), lineWidth: 1.2)
+            if hinted {
+                Rectangle()
+                    .stroke(PibblesStyle.mustard, lineWidth: 3.0)
+                    .frame(width: cellSize - 4.0, height: cellSize - 4.0)
+            }
             VStack(spacing: 0.0) {
                 Rectangle().fill(up ? lineColor : Color.clear).frame(width: thickness, height: cellSize / 2.0)
                 Rectangle().fill(down ? lineColor : Color.clear).frame(width: thickness, height: cellSize / 2.0)
@@ -148,6 +174,8 @@ struct LinksBoardView: View {
         let cell = row * n + col
         if colour < 0 {
             guard let start = LinksRules.start(puzzle, paths: paths, at: cell) else { return }
+            dragFrom = paths
+            step = nil
             colour = start.colour
             paths = start.paths
             return
@@ -156,35 +184,32 @@ struct LinksBoardView: View {
         if next != paths { paths = next }
     }
 
-    /// Draws one line from the solution that is not finished yet.
+    /// The next move that can be reasoned out (`LinksReasoner`), drawn, with the reason
+    /// under the board. A line that went wrong is cut back first.
     func hint() {
         if reported { return }
-        var colourIndex = 0
-        while colourIndex < puzzle.solution.count {
-            let wanted = puzzle.solution[colourIndex]
-            let have = paths[colourIndex]
-            var reversed = [Int]()
-            for cell in wanted { reversed.insert(cell, at: 0) }
-            if have != wanted && have != reversed {
-                var copy = paths
-                // Lines that cross the solution line go back.
-                var other = 0
-                while other < copy.count {
-                    if other != colourIndex {
-                        for cell in wanted {
-                            if copy[other].contains(cell) { copy[other] = [Int]() }
-                        }
-                    }
-                    other += 1
-                }
-                copy[colourIndex] = wanted
-                paths = copy
-                hints += 1
-                check()
-                return
-            }
-            colourIndex += 1
-        }
+        guard let found = LinksReasoner.next(puzzle, lines: paths) else { return }
+        remember(paths)
+        paths = LinksReasoner.apply(found, to: paths)
+        step = found
+        hints += 1
+        check()
+    }
+
+    func remember(_ lines: [[Int]]) {
+        var copy = history
+        copy.append(lines)
+        if copy.count > 200 { copy.removeFirst() }
+        history = copy
+    }
+
+    func undo() {
+        if reported || history.isEmpty { return }
+        var copy = history
+        paths = copy.removeLast()
+        history = copy
+        step = nil
+        persist()
     }
 
     func persist() {
