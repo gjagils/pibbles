@@ -26,7 +26,8 @@ public enum Daily {
 
     public static func stars(day: Int) -> StarsPuzzle {
         return StarsGenerator.generate(weekday: PuzzleCalendar.weekday(day: day),
-                                       seed: PuzzleKind.stars.seed(dateKey: PuzzleCalendar.dateKey(day: day)))
+                                       seed: PuzzleKind.stars.seed(dateKey: PuzzleCalendar.dateKey(day: day)),
+                                       edition: PuzzleEdition.of(day: day))
     }
 
     public static func links(day: Int) -> LinksPuzzle {
