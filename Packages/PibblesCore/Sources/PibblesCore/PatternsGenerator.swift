@@ -43,7 +43,7 @@ public enum PatternsGenerator {
         return PatternsRules.puzzle(size: size, solution: Array(repeating: 1, count: size * size))
     }
 
-    /// Edition 2 (from 27 November 2026): the same grids, but only a puzzle with at most
+    /// Edition 2 (from 26 November 2026): the same grids, but only a puzzle with at most
     /// `logicalHardSteps` level-2 steps for `PatternsReasoner` (lines that need what other
     /// lines settled first). Monday is read straight off the numbers.
     static let logicalHardSteps: [Int] = [0, 1, 1, 2, 2, 3, 4]

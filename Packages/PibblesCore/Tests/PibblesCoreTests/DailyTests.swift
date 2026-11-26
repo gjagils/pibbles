@@ -18,13 +18,13 @@ final class DailyTests: XCTestCase {
         XCTAssertEqual(Daily.logic(day: monday + 6).size, 8)
     }
 
-    func testEditionTwoStartsOnFriday27November() {
-        let friday = PuzzleCalendar.dayNumber(year: 2026, month: 11, day: 27)
-        XCTAssertEqual(PuzzleEdition.logicalFromDay, friday)
-        XCTAssertEqual(PuzzleEdition.of(day: friday - 1), 1)
-        XCTAssertEqual(PuzzleEdition.of(day: friday), 2)
+    func testEditionTwoStartsOnThursday26November() {
+        let start = PuzzleCalendar.dayNumber(year: 2026, month: 11, day: 26)
+        XCTAssertEqual(PuzzleEdition.logicalFromDay, start)
+        XCTAssertEqual(PuzzleEdition.of(day: start - 1), 1)
+        XCTAssertEqual(PuzzleEdition.of(day: start), 2)
         // Duo stays 6 × 6 all week.
-        XCTAssertEqual(Daily.logic(day: friday + 2).size, 6)
+        XCTAssertEqual(Daily.logic(day: start + 2).size, 6)
     }
 
     func testDifficultyNames() {

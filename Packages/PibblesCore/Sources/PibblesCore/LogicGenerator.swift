@@ -28,7 +28,7 @@ public enum LogicGenerator {
         return build(size: size, seed: seed, keep: keep)
     }
 
-    /// Edition 2 (from 27 November 2026): 6 × 6 all week. A given is only taken away when the
+    /// Edition 2 (from 26 November 2026): 6 × 6 all week. A given is only taken away when the
     /// puzzle can still be reasoned out (`LogicReasoner`) with steps up to the weekday's
     /// level; the easy days keep a few extra givens.
     public static let logicalSize = 6

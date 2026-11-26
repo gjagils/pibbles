@@ -45,12 +45,12 @@ public struct PuzzleGrade: Hashable, Sendable {
 }
 
 /// Which rules made the puzzle of a day. Edition 1: the first generators (unique, but
-/// sometimes only by trying). Edition 2, from 27 November 2026: every puzzle can be reasoned
+/// sometimes only by trying). Edition 2, from 26 November 2026: every puzzle can be reasoned
 /// out with its reasoner, and the weekday limits how hard the steps may be. Old days keep
 /// their edition, so the archive and the server's week packs do not change.
 public enum PuzzleEdition {
-    /// Friday 27 November 2026.
-    public static let logicalFromDay = 326
+    /// Thursday 26 November 2026.
+    public static let logicalFromDay = 325
 
     public static func of(day: Int) -> Int {
         return day >= logicalFromDay ? 2 : 1
