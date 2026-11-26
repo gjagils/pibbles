@@ -34,7 +34,8 @@ public enum Daily {
 
     public static func links(day: Int) -> LinksPuzzle {
         return LinksGenerator.generate(weekday: PuzzleCalendar.weekday(day: day),
-                                       seed: PuzzleKind.links.seed(dateKey: PuzzleCalendar.dateKey(day: day)))
+                                       seed: PuzzleKind.links.seed(dateKey: PuzzleCalendar.dateKey(day: day)),
+                                       edition: PuzzleEdition.of(day: day))
     }
 
     public static func sums(day: Int) -> SumsPuzzle {
