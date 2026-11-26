@@ -56,6 +56,8 @@ final class PatternsReasonerTests: XCTestCase {
         XCTAssertEqual(fix?.isFix, true)
         XCTAssertEqual(fix?.cells, [6])
         XCTAssertEqual(fix?.values, [2])
+        // Row 2 is 1 1: with the second square filled next to the first, column 2 breaks.
+        XCTAssertFalse(fix?.english.hasPrefix("This square is not right") ?? true)
         cells[6] = 0
         cells[0] = 2
         XCTAssertEqual(PatternsReasoner.next(p, cells: cells)?.values, [1])

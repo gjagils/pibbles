@@ -317,6 +317,28 @@ final class LogicReasonerTests: XCTestCase {
         XCTAssertNil(LogicReasoner.next(puzzle, values: puzzle.solution))
     }
 
+    func testAFixSaysWhichRuleBreaks() {
+        // Row 0 of a 4 × 4: 1 1 _ _ and the player puts a third 1.
+        var cleaned = Array(repeating: -1, count: 16)
+        cleaned[0] = 1
+        cleaned[1] = 1
+        let direct = LogicReasoner.fix(size: 4, cleaned: cleaned, cell: 2, value: 1)
+        XCTAssertEqual(direct.values, [0])
+        XCTAssertEqual(direct.because, [0, 1])
+        XCTAssertEqual(direct.dutch, "Met paars hier krijgt rij 1 drie keer paars naast elkaar. Dus hier komt groen.")
+        // Every wrong square of a real puzzle gets a reason, never the bare fallback.
+        let puzzle = LogicGenerator.generate(weekday: 5, seed: "logic|2026-11-28", edition: 2)
+        for index in 0..<36 {
+            if puzzle.givens[index] != -1 { continue }
+            var values = puzzle.givens
+            values[index] = 1 - puzzle.solution[index]
+            let step = LogicReasoner.next(puzzle, values: values)
+            XCTAssertEqual(step?.isFix, true)
+            XCTAssertEqual(step?.values, [puzzle.solution[index]])
+            XCTAssertFalse(step?.english.hasPrefix("This square is not right") ?? true)
+        }
+    }
+
     func testEditionTwoIsSixWideAndReasonedOutAtTheWeekdayLevel() {
         for weekday in 0..<7 {
             for seed in ["logic|2026-11-27", "logic|2026-12-01", "x"] {

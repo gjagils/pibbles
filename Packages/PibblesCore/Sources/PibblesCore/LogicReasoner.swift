@@ -18,17 +18,19 @@ public enum LogicReasoner {
     public static func next(_ puzzle: LogicPuzzle, values: [Int]) -> HintStep? {
         let size = puzzle.size
         if values.count != size * size || puzzle.solution.count != values.count { return nil }
-        var index = 0
-        while index < values.count {
-            let value = values[index]
-            if value != -1 && value != puzzle.solution[index] {
-                let right = puzzle.solution[index]
-                return HintStep(cells: [index], values: [right], because: [Int](),
-                                english: "This square is not right: it has to be \(english[right]).",
-                                dutch: "Dit vak klopt niet: het moet \(dutch[right]) zijn.",
-                                level: 1, isFix: true)
+        // The board without its wrong squares; the first wrong square is explained and repaired.
+        var cleaned = values
+        var wrong = -1
+        var index = values.count - 1
+        while index >= 0 {
+            if values[index] != -1 && values[index] != puzzle.solution[index] {
+                cleaned[index] = -1
+                wrong = index
             }
-            index += 1
+            index -= 1
+        }
+        if wrong >= 0 {
+            return fix(size: size, cleaned: cleaned, cell: wrong, value: values[wrong])
         }
         if let step = step(size: size, grid: values, maxLevel: 2) { return step }
         index = 0
@@ -41,6 +43,112 @@ public enum LogicReasoner {
                                 level: 3)
             }
             index += 1
+        }
+        return nil
+    }
+
+    /// Why `value` in `cell` cannot be: the rule it breaks, or where the board gets stuck when
+    /// the player's value is followed with the reasoner's own steps.
+    static func fix(size: Int, cleaned: [Int], cell: Int, value: Int) -> HintStep {
+        let right = 1 - value
+        var grid = cleaned
+        grid[cell] = value
+        var round = 0
+        while round < 60 {
+            if let found = contradiction(size: size, grid: grid) {
+                var marked = [Int]()
+                for item in found.cells {
+                    if item != cell { marked.append(item) }
+                }
+                if round == 0 {
+                    return HintStep(cells: [cell], values: [right], because: marked,
+                                    english: "With \(english[value]) here, \(found.english). So this square is \(english[right]).",
+                                    dutch: "Met \(dutch[value]) hier \(found.dutch). Dus hier komt \(dutch[right]).",
+                                    level: 1, isFix: true)
+                }
+                return HintStep(cells: [cell], values: [right], because: marked,
+                                english: "With \(english[value]) here the board gets stuck: further on, \(found.english). So this square is \(english[right]).",
+                                dutch: "Met \(dutch[value]) hier loopt het vast: verderop \(found.dutch). Dus hier komt \(dutch[right]).",
+                                level: 1, isFix: true)
+            }
+            guard let next = step(size: size, grid: grid, maxLevel: 2) else { break }
+            var k = 0
+            while k < next.cells.count {
+                grid[next.cells[k]] = next.values[k]
+                k += 1
+            }
+            round += 1
+        }
+        return HintStep(cells: [cell], values: [right], because: [Int](),
+                        english: "This square is not right: with \(english[value]) here the puzzle cannot be finished. It has to be \(english[right]).",
+                        dutch: "Dit vak klopt niet: met \(dutch[value]) hier is de puzzel niet af te maken. Het moet \(dutch[right]) zijn.",
+                        level: 1, isFix: true)
+    }
+
+    /// A broken rule on the grid, said as the end of a sentence ("row 2 gets three teal in a
+    /// row" / "krijgt rij 2 drie keer groen naast elkaar"), with its squares. Nil when no
+    /// rule is broken and every line can still be finished.
+    static func contradiction(size: Int, grid: [Int]) -> HintStep? {
+        let half = size / 2
+        var line = 0
+        while line < size * 2 {
+            let isRow = line < size
+            let fixed = isRow ? line : line - size
+            let name = lineName(isRow: isRow, line: fixed)
+            var cells = [Int]()
+            var current = [Int]()
+            var counts = [0, 0]
+            for spot in 0..<size {
+                let index = LogicSolver.cellIndex(size: size, isRow: isRow, line: fixed, position: spot)
+                cells.append(index)
+                current.append(grid[index])
+                if grid[index] >= 0 { counts[grid[index]] += 1 }
+            }
+            var spot = 0
+            while spot + 2 < size {
+                let v = current[spot]
+                if v != -1 && v == current[spot + 1] && v == current[spot + 2] {
+                    return HintStep(cells: [cells[spot], cells[spot + 1], cells[spot + 2]], values: [Int](), because: [Int](),
+                                    english: "\(name[0]) gets three \(english[v]) in a row",
+                                    dutch: "krijgt \(name[1]) drie keer \(dutch[v]) \(isRow ? "naast" : "onder") elkaar", level: 1)
+                }
+                spot += 1
+            }
+            for colour in 0..<2 {
+                if counts[colour] > half {
+                    var same = [Int]()
+                    for k in 0..<size {
+                        if current[k] == colour { same.append(cells[k]) }
+                    }
+                    return HintStep(cells: same, values: [Int](), because: [Int](),
+                                    english: "\(name[0]) gets \(counts[colour]) \(english[colour]), one too many",
+                                    dutch: "krijgt \(name[1]) \(counts[colour]) keer \(dutch[colour]), één te veel", level: 1)
+                }
+            }
+            // No way left to finish the line.
+            var possible = false
+            var combo = 0
+            let combos = 1 << size
+            while combo < combos && !possible {
+                var fits = true
+                var ones = 0
+                var k = 0
+                while k < size && fits {
+                    let value = (combo >> k) & 1
+                    if current[k] != -1 && current[k] != value { fits = false }
+                    ones += value
+                    if k >= 2 && ((combo >> (k - 1)) & 1) == value && ((combo >> (k - 2)) & 1) == value { fits = false }
+                    k += 1
+                }
+                if fits && ones == half { possible = true }
+                combo += 1
+            }
+            if !possible {
+                return HintStep(cells: cells, values: [Int](), because: [Int](),
+                                english: "\(name[0]) can no longer be finished without three in a row",
+                                dutch: "is \(name[1]) niet meer af te maken zonder drie op een rij", level: 1)
+            }
+            line += 1
         }
         return nil
     }

@@ -222,6 +222,8 @@ struct PlayView: View {
                 Text(T.weekday(model.day) + " · " + T.difficulty(model.day))
                     .font(PibblesStyle.text(16.0, .semibold))
                     .foregroundStyle(PibblesStyle.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 Text(PuzzleCalendar.dateKey(day: model.day))
                     .font(PibblesStyle.text(12.0))
                     .foregroundStyle(PibblesStyle.muted)

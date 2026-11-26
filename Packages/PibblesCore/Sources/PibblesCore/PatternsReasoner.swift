@@ -18,23 +18,23 @@ public enum PatternsReasoner {
         let size = puzzle.size
         if cells.count != size * size || puzzle.solution.count != cells.count { return nil }
         if PatternsRules.isSolved(puzzle, cells: cells) { return nil }
+        // The board without its wrong squares; the first wrong square is explained and repaired.
         var grid = [Int]()
+        var wrong = -1
         var index = 0
         while index < cells.count {
             let value = cells[index]
             let right = puzzle.solution[index] == 1
-            if value == 1 && !right {
-                return HintStep(cells: [index], values: [2], because: [Int](),
-                                english: "This square is not right: it stays empty.",
-                                dutch: "Dit vak klopt niet: het blijft leeg.", level: 1, isFix: true)
+            if (value == 1 && !right) || (value == 2 && right) {
+                if wrong < 0 { wrong = index }
+                grid.append(-1)
+            } else {
+                grid.append(value == 1 ? 1 : (value == 2 ? 0 : -1))
             }
-            if value == 2 && right {
-                return HintStep(cells: [index], values: [1], because: [Int](),
-                                english: "This square is not right: it has to be filled.",
-                                dutch: "Dit vak klopt niet: het moet gekleurd zijn.", level: 1, isFix: true)
-            }
-            grid.append(value == 1 ? 1 : (value == 2 ? 0 : -1))
             index += 1
+        }
+        if wrong >= 0 {
+            return fix(puzzle, cleaned: grid, cell: wrong, filled: cells[wrong] == 1)
         }
         if let found = step(size: size, rowClues: puzzle.rowClues, colClues: puzzle.colClues, grid: grid, maxLevel: 2) {
             return found
@@ -49,6 +49,73 @@ public enum PatternsReasoner {
             index += 1
         }
         return nil
+    }
+
+    /// Why the player's square cannot be: the line whose numbers no longer fit, at once or
+    /// after following the reasoner's own steps from the player's square.
+    static func fix(_ puzzle: PatternsPuzzle, cleaned: [Int], cell: Int, filled: Bool) -> HintStep {
+        let size = puzzle.size
+        var grid = cleaned
+        grid[cell] = filled ? 1 : 0
+        let withEnglish = filled ? "With this square filled" : "With this square empty"
+        let withDutch = filled ? "Met dit vak gekleurd" : "Met dit vak leeg"
+        let soEnglish = filled ? "So it stays empty." : "So it has to be filled."
+        let soDutch = filled ? "Dus het blijft leeg." : "Dus het moet gekleurd zijn."
+        let value = filled ? 2 : 1
+        var round = 0
+        while round < 80 {
+            var lineIndex = 0
+            while lineIndex < size * 2 {
+                let isRow = lineIndex < size
+                let fixed = isRow ? lineIndex : lineIndex - size
+                let clue = isRow ? puzzle.rowClues[fixed] : puzzle.colClues[fixed]
+                var cellsOfLine = [Int]()
+                var line = [Int]()
+                var spot = 0
+                while spot < size {
+                    let index = isRow ? fixed * size + spot : spot * size + fixed
+                    cellsOfLine.append(index)
+                    line.append(grid[index])
+                    spot += 1
+                }
+                if PatternsSolver.solveLine(line, clue: clue) == nil {
+                    var clueText = ""
+                    for length in clue {
+                        if !clueText.isEmpty { clueText += " " }
+                        clueText += "\(length)"
+                    }
+                    if clue.isEmpty { clueText = "0" }
+                    let en = isRow ? "row \(fixed + 1)" : "column \(fixed + 1)"
+                    let nl = isRow ? "rij \(fixed + 1)" : "kolom \(fixed + 1)"
+                    var marked = [Int]()
+                    for item in cellsOfLine {
+                        if item != cell { marked.append(item) }
+                    }
+                    if round == 0 {
+                        return HintStep(cells: [cell], values: [value], because: marked,
+                                        english: "\(withEnglish), \(clueText) no longer fits in \(en). \(soEnglish)",
+                                        dutch: "\(withDutch) past \(clueText) niet meer in \(nl). \(soDutch)",
+                                        level: 1, isFix: true)
+                    }
+                    return HintStep(cells: [cell], values: [value], because: marked,
+                                    english: "\(withEnglish) the board gets stuck: further on, \(clueText) no longer fits in \(en). \(soEnglish)",
+                                    dutch: "\(withDutch) loopt het vast: verderop past \(clueText) niet meer in \(nl). \(soDutch)",
+                                    level: 1, isFix: true)
+                }
+                lineIndex += 1
+            }
+            guard let next = step(size: size, rowClues: puzzle.rowClues, colClues: puzzle.colClues, grid: grid, maxLevel: 2) else { break }
+            var k = 0
+            while k < next.cells.count {
+                grid[next.cells[k]] = next.values[k] == 1 ? 1 : 0
+                k += 1
+            }
+            round += 1
+        }
+        return HintStep(cells: [cell], values: [value], because: [Int](),
+                        english: "This square is not right: \(withEnglish.lowercased()) the picture cannot be finished. \(soEnglish)",
+                        dutch: "Dit vak klopt niet: \(withDutch.lowercased()) is het plaatje niet af te maken. \(soDutch)",
+                        level: 1, isFix: true)
     }
 
     /// Solves from the empty board with steps up to `maxLevel`; nil when that gets stuck.
