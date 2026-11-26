@@ -24,28 +24,13 @@ import Foundation
 /// placed, so a hint is not spent on a mark that leads nowhere.
 public enum StarsReasoner {
     /// The next move from the player's board. A wrong star or a wrong mark is put right
-    /// first. Nil when the board is solved (or the input is malformed).
+    /// first, with the reason why it fails (`fixStep`). Nil when the board is solved (or the
+    /// input is malformed).
     public static func next(_ puzzle: StarsPuzzle, stars: [Int]) -> HintStep? {
         let size = puzzle.size
         if size <= 0 || stars.count != size * size || puzzle.regions.count != stars.count
             || puzzle.solution.count != size { return nil }
-        var index = 0
-        while index < stars.count {
-            let isStar = puzzle.solution[index / size] == index % size
-            if stars[index] == 2 && !isStar {
-                return HintStep(cells: [index], values: [1], because: [Int](),
-                                english: "This star is not right: no star belongs on this square.",
-                                dutch: "Deze ster klopt niet: op dit vak hoort geen ster.",
-                                level: 1, isFix: true)
-            }
-            if stars[index] == 1 && isStar {
-                return HintStep(cells: [index], values: [0], because: [Int](),
-                                english: "This mark is not right: a star can still go on this square.",
-                                dutch: "Deze stip klopt niet: op dit vak kan nog een ster komen.",
-                                level: 1, isFix: true)
-            }
-            index += 1
-        }
+        if let fix = fixStep(puzzle, stars: stars) { return fix }
         if let found = step(size: size, regions: puzzle.regions, grid: stars, maxLevel: 3) { return found }
         var row = 0
         while row < size {
@@ -59,6 +44,149 @@ public enum StarsReasoner {
             row += 1
         }
         return nil
+    }
+
+    /// Repairs a wrong star (it becomes a "no star" mark) or a wrong mark (it is cleared),
+    /// and says why it fails:
+    /// 1. a star that breaks a rule against another star on the board: that rule;
+    /// 2. else a proof: the board with only what is right on it plus this one mistake is
+    ///    reasoned on (`step`) until a row, column or area has no free square left;
+    /// 3. only when that finds nothing (the reasoner gets stuck first): a bare statement.
+    /// A wrong star that clashes with a right star goes first, then the first wrong star,
+    /// then the first wrong mark. Nil when nothing on the board is wrong.
+    static func fixStep(_ puzzle: StarsPuzzle, stars: [Int]) -> HintStep? {
+        let size = puzzle.size
+        let regions = puzzle.regions
+        // The board with only what is right on it.
+        var sound = stars
+        var wrongStars = [Int]()
+        var wrongMarks = [Int]()
+        var rightStars = [Int]()
+        var allStars = [Int]()
+        for index in 0..<stars.count {
+            let isStar = puzzle.solution[index / size] == index % size
+            if stars[index] == 2 {
+                allStars.append(index)
+                if isStar {
+                    rightStars.append(index)
+                } else {
+                    wrongStars.append(index)
+                    sound[index] = 0
+                }
+            } else if stars[index] == 1 && isStar {
+                wrongMarks.append(index)
+                sound[index] = 0
+            }
+        }
+        for cell in wrongStars {
+            if let fix = clashFix(cell, others: rightStars, size: size, regions: regions) { return fix }
+        }
+        if !wrongStars.isEmpty {
+            let cell = wrongStars[0]
+            if let fix = clashFix(cell, others: allStars, size: size, regions: regions) { return fix }
+            var board = sound
+            board[cell] = 2
+            if let end = deadEnd(size: size, regions: regions, grid: board) {
+                let name = unitName(size: size, unit: end[0])
+                let cells = units(size: size, regions: regions)[end[0]]
+                if end[1] == 0 {
+                    return HintStep(cells: [cell], values: [1], because: cells,
+                                    english: "A star here leaves no free square in \(name[0]), so no star belongs here.",
+                                    dutch: "Een ster hier laat in \(name[1]) geen vrij vak over, dus hier hoort geen ster.",
+                                    level: 1, isFix: true)
+                }
+                return HintStep(cells: [cell], values: [1], because: cells,
+                                english: "With a star here it gets stuck: reason on and \(name[0]) ends up without a free square.",
+                                dutch: "Met een ster hier loopt het vast: als je verder redeneert, blijft in \(name[1]) geen vrij vak over.",
+                                level: 1, isFix: true)
+            }
+            return HintStep(cells: [cell], values: [1], because: [Int](),
+                            english: "This star is not right: no star belongs on this square.",
+                            dutch: "Deze ster klopt niet: op dit vak hoort geen ster.",
+                            level: 1, isFix: true)
+        }
+        if !wrongMarks.isEmpty {
+            let cell = wrongMarks[0]
+            var board = sound
+            board[cell] = 1
+            if let end = deadEnd(size: size, regions: regions, grid: board) {
+                let name = unitName(size: size, unit: end[0])
+                let cells = units(size: size, regions: regions)[end[0]]
+                if end[1] == 0 {
+                    return HintStep(cells: [cell], values: [0], because: cells,
+                                    english: "Without this square \(name[0]) has no free square left, so this mark has to go.",
+                                    dutch: "Zonder dit vak heeft \(name[1]) geen vrij vak meer, dus deze stip moet weg.",
+                                    level: 1, isFix: true)
+                }
+                return HintStep(cells: [cell], values: [0], because: cells,
+                                english: "With this mark it gets stuck: reason on and \(name[0]) ends up without a free square.",
+                                dutch: "Met deze stip loopt het vast: als je verder redeneert, blijft in \(name[1]) geen vrij vak over.",
+                                level: 1, isFix: true)
+            }
+            return HintStep(cells: [cell], values: [0], because: [Int](),
+                            english: "This mark is not right: a star can still go on this square.",
+                            dutch: "Deze stip klopt niet: op dit vak kan nog een ster komen.",
+                            level: 1, isFix: true)
+        }
+        return nil
+    }
+
+    /// The rule the star on `cell` breaks against the first of `others` it clashes with.
+    static func clashFix(_ cell: Int, others: [Int], size: Int, regions: [Int]) -> HintStep? {
+        for other in others {
+            if other == cell || !StarsRules.clash(cell, other, size, regions) { continue }
+            var english = "This star touches another star, and that is not allowed."
+            var dutch = "Deze ster raakt een andere ster, en dat mag niet."
+            if cell / size == other / size {
+                english = "Row \(cell / size + 1) already has a star, so this star cannot stay."
+                dutch = "In rij \(cell / size + 1) staat al een ster, dus deze ster kan niet blijven."
+            } else if cell % size == other % size {
+                english = "Column \(cell % size + 1) already has a star, so this star cannot stay."
+                dutch = "In kolom \(cell % size + 1) staat al een ster, dus deze ster kan niet blijven."
+            } else if regions[cell] == regions[other] {
+                english = "This area already has a star, so this star cannot stay."
+                dutch = "In dit gebied staat al een ster, dus deze ster kan niet blijven."
+            }
+            return HintStep(cells: [cell], values: [1], because: [other], english: english, dutch: dutch,
+                            level: 1, isFix: true)
+        }
+        return nil
+    }
+
+    /// Reasons on from `grid` until a row, column or area without a star has no free square
+    /// left: [that unit, the number of steps it took]. Nil when the reasoner gets stuck
+    /// before that (or the board is fine).
+    static func deadEnd(size: Int, regions: [Int], grid: [Int]) -> [Int]? {
+        var board = grid
+        var steps = 0
+        // Every step changes at least one square, so this ends well within the limit.
+        while steps <= size * size {
+            let dead = deadUnit(size: size, regions: regions, grid: board)
+            if dead >= 0 { return [dead, steps] }
+            guard let found = step(size: size, regions: regions, grid: board, maxLevel: 3) else { return nil }
+            var k = 0
+            while k < found.cells.count {
+                board[found.cells[k]] = found.values[k]
+                k += 1
+            }
+            steps += 1
+        }
+        return nil
+    }
+
+    /// The first unit (areas, rows, columns) without a star and without a free square; -1
+    /// when there is none.
+    static func deadUnit(size: Int, regions: [Int], grid: [Int]) -> Int {
+        let free = freeSquares(size: size, regions: regions, grid: grid)
+        let all = units(size: size, regions: regions)
+        for unit in 0..<all.count {
+            var alive = false
+            for cell in all[unit] {
+                if grid[cell] == 2 || free[cell] { alive = true }
+            }
+            if !alive { return unit }
+        }
+        return -1
     }
 
     /// Solves from the empty board with steps up to `maxLevel`. Nil when the reasoner gets

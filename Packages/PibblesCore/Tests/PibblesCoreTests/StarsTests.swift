@@ -483,27 +483,146 @@ final class StarsReasonerTests: XCTestCase {
         XCTAssertEqual(step?.cells, [8, 9, 18, 19])
     }
 
-    func testNextRepairsAMistakeFirst() {
-        let puzzle = StarsGenerator.generate(weekday: 3, seed: "stars|2026-12-03", edition: 2)
-        let n = puzzle.size
-        var wrong = 0
-        while wrong == puzzle.solution[0] { wrong += 1 }
-        var grid = empty(n)
-        grid[wrong] = 2
+    /// Area 0 is the squares 0 and 1, area 1 the rest of rows 0 and 1; rows 2 to 4 are
+    /// areas. Not a real puzzle (many solutions); [0, 2, 4, 1, 3] is one of them.
+    private func pairPuzzle() -> StarsPuzzle {
+        return StarsPuzzle(size: 5, regions: rowsWithSmallArea([0, 1]), solution: [0, 2, 4, 1, 3])
+    }
+
+    func testAWrongStarThatBreaksARuleSaysWhichRule() {
+        let puzzle = pairPuzzle()
+        // A right star on 0 and a wrong one on 3, in the same row.
+        var grid = empty(5)
+        grid[0] = 2
+        grid[3] = 2
+        var step = StarsReasoner.next(puzzle, stars: grid)
+        XCTAssertEqual(step?.isFix, true)
+        XCTAssertEqual(step?.cells, [3])
+        XCTAssertEqual(step?.values, [1])
+        XCTAssertEqual(step?.because, [0])
+        XCTAssertEqual(step?.english, "Row 1 already has a star, so this star cannot stay.")
+        XCTAssertEqual(step?.dutch, "In rij 1 staat al een ster, dus deze ster kan niet blijven.")
+        grid = empty(5)
+        grid[0] = 2
+        grid[20] = 2
+        step = StarsReasoner.next(puzzle, stars: grid)
+        XCTAssertEqual(step?.cells, [20])
+        XCTAssertEqual(step?.because, [0])
+        XCTAssertEqual(step?.dutch, "In kolom 1 staat al een ster, dus deze ster kan niet blijven.")
+        grid = empty(5)
+        grid[7] = 2
+        grid[13] = 2
+        step = StarsReasoner.next(puzzle, stars: grid)
+        XCTAssertEqual(step?.cells, [13])
+        XCTAssertEqual(step?.because, [7])
+        XCTAssertEqual(step?.english, "This star touches another star, and that is not allowed.")
+        grid = empty(5)
+        grid[7] = 2
+        grid[4] = 2
+        step = StarsReasoner.next(puzzle, stars: grid)
+        XCTAssertEqual(step?.cells, [4])
+        XCTAssertEqual(step?.because, [7])
+        XCTAssertEqual(step?.dutch, "In dit gebied staat al een ster, dus deze ster kan niet blijven.")
+        // Two wrong stars: the one that clashes with a right star goes first.
+        grid = empty(5)
+        grid[5] = 2
+        grid[14] = 2
+        grid[24] = 2
+        step = StarsReasoner.next(puzzle, stars: grid)
+        XCTAssertEqual(step?.cells, [24])
+        XCTAssertEqual(step?.because, [14])
+    }
+
+    func testAWrongStarWithNothingBrokenGetsAProof() {
+        let puzzle = pairPuzzle()
+        // A lone star on 6 touches both squares of area 0: it has no free square left.
+        var grid = empty(5)
+        grid[6] = 2
+        var step = StarsReasoner.next(puzzle, stars: grid)
+        XCTAssertEqual(step?.isFix, true)
+        XCTAssertEqual(step?.cells, [6])
+        XCTAssertEqual(step?.values, [1])
+        XCTAssertEqual(step?.because, [0, 1])
+        XCTAssertEqual(step?.english, "A star here leaves no free square in this area, so no star belongs here.")
+        XCTAssertEqual(step?.dutch, "Een ster hier laat in dit gebied geen vrij vak over, dus hier hoort geen ster.")
+        // A generated puzzle: every wrong single star gets a reason, a rule or a proof, and
+        // the proof's unit really is dead after reasoning on.
+        let real = StarsGenerator.generate(weekday: 3, seed: "stars|2026-12-03", edition: 2)
+        let n = real.size
+        var proofs = 0
+        var later = 0
+        for cell in 0..<(n * n) {
+            if real.solution[cell / n] == cell % n { continue }
+            grid = empty(n)
+            grid[cell] = 2
+            step = StarsReasoner.next(real, stars: grid)
+            XCTAssertEqual(step?.isFix, true)
+            XCTAssertEqual(step?.cells, [cell])
+            XCTAssertEqual(step?.values, [1])
+            XCTAssertFalse(step?.because.isEmpty ?? true, "cell \(cell)")
+            XCTAssertTrue((step?.english.count ?? 999) <= 140 && (step?.dutch.count ?? 999) <= 140)
+            if let end = StarsReasoner.deadEnd(size: n, regions: real.regions, grid: grid) {
+                proofs += 1
+                if end[1] > 0 { later += 1 }
+                XCTAssertEqual(step?.because, StarsReasoner.units(size: n, regions: real.regions)[end[0]])
+                XCTAssertEqual(step?.english.hasPrefix("With a star here it gets stuck"), end[1] > 0)
+            }
+        }
+        XCTAssertEqual(proofs, n * n - n)
+        XCTAssertTrue(later > 0)
+    }
+
+    func testAWrongMarkGetsAProof() {
+        // Columns as areas; the solution has its star of row 0 on square 0. With 1 to 4
+        // marked, a mark on 0 as well leaves row 1 without a free square.
+        let puzzle = StarsPuzzle(size: 5, regions: columnRegions(5), solution: [0, 2, 4, 1, 3])
+        var grid = empty(5)
+        for cell in 0..<5 { grid[cell] = 1 }
+        var step = StarsReasoner.next(puzzle, stars: grid)
+        XCTAssertEqual(step?.isFix, true)
+        XCTAssertEqual(step?.cells, [0])
+        XCTAssertEqual(step?.values, [0])
+        XCTAssertEqual(step?.because, [0, 1, 2, 3, 4])
+        XCTAssertEqual(step?.english, "Without this square row 1 has no free square left, so this mark has to go.")
+        XCTAssertEqual(step?.dutch, "Zonder dit vak heeft rij 1 geen vrij vak meer, dus deze stip moet weg.")
+        // A generated puzzle: a lone mark on a star square is proven wrong by reasoning on.
+        let real = StarsGenerator.generate(weekday: 3, seed: "stars|2026-12-03", edition: 2)
+        let n = real.size
+        for row in 0..<n {
+            let cell = row * n + real.solution[row]
+            grid = empty(n)
+            grid[cell] = 1
+            step = StarsReasoner.next(real, stars: grid)
+            XCTAssertEqual(step?.isFix, true)
+            XCTAssertEqual(step?.cells, [cell])
+            XCTAssertEqual(step?.values, [0])
+            XCTAssertEqual(step?.english.hasPrefix("With this mark it gets stuck"), true)
+            XCTAssertFalse(step?.because.isEmpty ?? true)
+        }
+    }
+
+    func testABareStatementOnlyWhenNoReasonIsFound() {
+        // Rows as areas: nothing can be reasoned out, so there is no proof either.
+        let puzzle = StarsPuzzle(size: 5, regions: rowRegions(5), solution: [0, 2, 4, 1, 3])
+        var grid = empty(5)
+        grid[1] = 2
         let star = StarsReasoner.next(puzzle, stars: grid)
         XCTAssertEqual(star?.isFix, true)
-        XCTAssertEqual(star?.cells, [wrong])
-        XCTAssertEqual(star?.values, [1])
-        // A "no star" mark on a square of the solution is taken away.
-        let right = n + puzzle.solution[1]
-        grid = empty(n)
-        grid[right] = 1
+        XCTAssertEqual(star?.cells, [1])
+        XCTAssertEqual(star?.because, [Int]())
+        XCTAssertEqual(star?.dutch, "Deze ster klopt niet: op dit vak hoort geen ster.")
+        grid = empty(5)
+        grid[0] = 1
         let mark = StarsReasoner.next(puzzle, stars: grid)
-        XCTAssertEqual(mark?.isFix, true)
-        XCTAssertEqual(mark?.cells, [right])
+        XCTAssertEqual(mark?.cells, [0])
         XCTAssertEqual(mark?.values, [0])
-        // Solved: nothing left, also with marks around.
-        grid = Array(repeating: 1, count: n * n)
+        XCTAssertEqual(mark?.dutch, "Deze stip klopt niet: op dit vak kan nog een ster komen.")
+    }
+
+    func testNextIsNilOnASolvedBoard() {
+        let puzzle = StarsGenerator.generate(weekday: 3, seed: "stars|2026-12-03", edition: 2)
+        let n = puzzle.size
+        var grid = Array(repeating: 1, count: n * n)
         for row in 0..<n { grid[row * n + puzzle.solution[row]] = 2 }
         XCTAssertNil(StarsReasoner.next(puzzle, stars: grid))
         XCTAssertNil(StarsReasoner.next(puzzle, stars: [0, 0]))
@@ -541,11 +660,16 @@ final class StarsEditionTwoTests: XCTestCase {
             XCTAssertEqual(StarsGenerator.generate(weekday: weekday, seed: "stars|2026-11-23", edition: 1),
                            StarsGenerator.generate(weekday: weekday, seed: "stars|2026-11-23"))
         }
-        let friday = PuzzleCalendar.dayNumber(year: 2026, month: 11, day: 27)
-        let thursday = StarsGenerator.generate(weekday: 3, seed: PuzzleKind.stars.seed(dateKey: PuzzleCalendar.dateKey(day: friday - 1)))
-        XCTAssertEqual(Daily.stars(day: friday - 1), thursday)
-        XCTAssertEqual(Daily.stars(day: friday),
-                       StarsGenerator.generate(weekday: 4, seed: PuzzleKind.stars.seed(dateKey: PuzzleCalendar.dateKey(day: friday)), edition: 2))
+        // The day before edition 2 starts still has its old puzzle; the first day has a new one.
+        let first = PuzzleEdition.logicalFromDay
+        for day in [first - 1, first] {
+            let weekday = PuzzleCalendar.weekday(day: day)
+            let seed = PuzzleKind.stars.seed(dateKey: PuzzleCalendar.dateKey(day: day))
+            XCTAssertEqual(Daily.stars(day: day),
+                           StarsGenerator.generate(weekday: weekday, seed: seed, edition: PuzzleEdition.of(day: day)))
+        }
+        XCTAssertEqual(PuzzleEdition.of(day: first - 1), 1)
+        XCTAssertEqual(PuzzleEdition.of(day: first), 2)
     }
 
     /// Recorded from a Swift run; the same test runs in Kotlin through Skip, so both agree.
