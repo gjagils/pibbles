@@ -62,10 +62,14 @@ final class BlocksPlayTests: XCTestCase {
 
     func testHintPlacesAPieceOnASolutionSpot() {
         var play = BlocksPlay(puzzle: puzzle)
-        XCTAssertTrue(play.hint())
+        let step = play.hint()
+        XCTAssertNotNil(step)
         XCTAssertEqual(play.hints, 1)
-        XCTAssertEqual(play.positions[0], 0)
-        XCTAssertTrue(play.isCorrect(0))
+        let piece = step?.cells[0] ?? -1
+        XCTAssertEqual(play.positions[piece], step?.values[0])
+        XCTAssertTrue(play.isCorrect(piece))
+        XCTAssertFalse(step?.english.isEmpty ?? true)
+        XCTAssertFalse(step?.dutch.isEmpty ?? true)
     }
 
     func testHintsSolveThePuzzle() {
@@ -79,7 +83,20 @@ final class BlocksPlayTests: XCTestCase {
         }
         XCTAssertTrue(play.isSolved)
         XCTAssertEqual(play.hints, 3)
-        XCTAssertFalse(play.hint())
+        XCTAssertNil(play.hint())
+    }
+
+    func testHintTakesAWrongBlockBackFirst() {
+        var play = BlocksPlay(puzzle: puzzle)
+        play.select(3)
+        play.tap(square: 0) // the L3d does not belong in the top left corner
+        let step = play.hint()
+        XCTAssertEqual(step?.isFix, true)
+        XCTAssertEqual(step?.cells, [3])
+        XCTAssertEqual(step?.values, [-1])
+        XCTAssertNil(play.positions[3])
+        XCTAssertEqual(play.selected, 3)
+        XCTAssertEqual(play.hints, 1)
     }
 
     func testClear() {

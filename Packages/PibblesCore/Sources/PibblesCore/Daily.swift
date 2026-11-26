@@ -4,8 +4,9 @@ import Foundation
 /// (and the server's week pack) has the same one, also offline.
 public enum Daily {
     public static func blocks(day: Int) -> Puzzle? {
-        let level = WeekSchedule.level(weekday: PuzzleCalendar.weekday(day: day))
-        return PuzzleGenerator.generate(level: level, seed: PuzzleKind.blocks.seed(dateKey: PuzzleCalendar.dateKey(day: day)))
+        return PuzzleGenerator.generate(weekday: PuzzleCalendar.weekday(day: day),
+                                        seed: PuzzleKind.blocks.seed(dateKey: PuzzleCalendar.dateKey(day: day)),
+                                        edition: PuzzleEdition.of(day: day))
     }
 
     public static func logic(day: Int) -> LogicPuzzle {

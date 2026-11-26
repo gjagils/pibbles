@@ -23,6 +23,13 @@ struct BlocksBoardView: View {
     @State var dragX = 0.0
     @State var dragY = 0.0
     @State var dragging = false
+    /// Boards before each move (per piece its position, -1 in the tray), newest last: one
+    /// step back pops the last one.
+    @State var history = [[Int]]()
+    /// The board before the drag in progress took its block off; empty when none did.
+    @State var dragBefore = [Int]()
+    /// The last hint, while its reason is on screen.
+    @State var step: HintStep? = nil
 
     init(puzzle: Puzzle, width: Double, height: Double, model: PlayModel, onSolved: @escaping (Int, String) -> Void) {
         self.puzzle = puzzle
@@ -55,8 +62,9 @@ struct BlocksBoardView: View {
     var cellSize: Double {
         let count = Double(n)
         let fromWidth = (width - countsWidth - gap - (count - 1.0) * gap) / count
-        // counts row + gap, board, 12, hint, 12, tray, 12, buttons 54
-        let fixed = countsHeight + gap + 12.0 + hintHeight + 12.0 + trayHeight + 12.0 + 54.0
+        // counts row + gap, board, 12, hint, 12, tray, 12, buttons 54 (the reason of a
+        // hint can take four lines: 72)
+        let fixed = countsHeight + gap + 12.0 + hintHeight + 12.0 + trayHeight + 12.0 + 72.0
         let fromHeight = (height - fixed - (count - 1.0) * gap) / count
         return max(18.0, min(fromWidth, fromHeight))
     }
@@ -108,13 +116,14 @@ struct BlocksBoardView: View {
                     .onChanged { value in changed(x: value.location.x, y: value.location.y) }
                     .onEnded { value in ended(x: value.location.x, y: value.location.y) }
             )
-            BoardControls(hints: play.hints, onHint: {
-                play.hint()
-                check()
-            }, onClear: {
+            BoardControls(hints: play.hints, canUndo: !history.isEmpty && !reported, step: step, onHint: { hint() }, onUndo: { undo() }, onClear: {
+                let before = snapshot()
+                if reported || trayPieces.count == puzzle.pieces.count { return }
+                remember(before)
                 play.clear()
+                step = nil
                 persist()
-            })
+            }, onDismiss: { step = nil })
         }
     }
 
@@ -155,14 +164,25 @@ struct BlocksBoardView: View {
 
     func square(_ index: Int) -> some View {
         let piece = play.piece(at: index)
-        let fill = piece == nil ? PibblesStyle.cell : PibblesStyle.pieceColor(piece ?? 0)
+        // The block a hint just placed gets a mustard edge; the row or column the reason
+        // is about is tinted (empty squares) or edged thinly (filled ones).
+        let hinted = piece != nil && piece == hintedPiece
+        let reason = step?.because.contains(index) ?? false
+        let fill = piece == nil ? (reason ? PibblesStyle.mustard.opacity(0.28) : PibblesStyle.cell) : PibblesStyle.pieceColor(piece ?? 0)
+        let edge = hinted ? PibblesStyle.mustard : (piece == nil ? PibblesStyle.line : (reason ? PibblesStyle.mustard.opacity(0.7) : Color.clear))
         return RoundedRectangle(cornerRadius: cellSize * 0.18)
             .fill(fill)
             .overlay(
                 RoundedRectangle(cornerRadius: cellSize * 0.18)
-                    .stroke(piece == nil ? PibblesStyle.line : Color.clear, lineWidth: 1.0)
+                    .stroke(edge, lineWidth: hinted ? 3.0 : (piece != nil && reason ? 2.0 : 1.0))
             )
             .frame(width: cellSize, height: cellSize)
+    }
+
+    /// The piece the hint on screen is about, or -1.
+    var hintedPiece: Int {
+        guard let step else { return -1 }
+        return step.cells.isEmpty ? -1 : step.cells[0]
     }
 
     var tray: some View {
@@ -206,11 +226,14 @@ struct BlocksBoardView: View {
     func trayPiece(_ index: Int) -> some View {
         let isSelected = play.selected == index
         let isLifted = dragging && touchPiece == index
+        // A block a hint sent back to the tray.
+        let isHinted = hintedPiece == index
+        let edge = isHinted ? PibblesStyle.mustard : (isSelected ? PibblesStyle.purple : PibblesStyle.line)
         return shapeView(index, unit: 13.0, spacing: 2.0, opacity: isLifted ? 0.25 : 1.0)
             .padding(8.0)
             .background(isSelected ? PibblesStyle.sand : PibblesStyle.surface)
             .clipShape(RoundedRectangle(cornerRadius: 12.0))
-            .overlay(RoundedRectangle(cornerRadius: 12.0).stroke(isSelected ? PibblesStyle.purple : PibblesStyle.line, lineWidth: isSelected ? 2.5 : 1.0))
+            .overlay(RoundedRectangle(cornerRadius: 12.0).stroke(edge, lineWidth: isHinted ? 3.0 : (isSelected ? 2.5 : 1.0)))
     }
 
     /// The block under the finger, at board size, floating a little above it.
@@ -261,6 +284,7 @@ struct BlocksBoardView: View {
         if !dragging && touchPiece >= 0 && moved > 8.0 {
             dragging = true
             if touchFromBoard {
+                dragBefore = snapshot()
                 play.remove(touchPiece)
             }
         }
@@ -275,6 +299,8 @@ struct BlocksBoardView: View {
             reset()
             return
         }
+        // One placed, moved or removed block is one step back.
+        let before = dragBefore.isEmpty ? snapshot() : dragBefore
         if dragging && touchPiece >= 0 {
             drop(touchPiece, x: x, y: y)
         } else {
@@ -287,8 +313,48 @@ struct BlocksBoardView: View {
                 if piece >= 0 { play.select(piece) }
             }
         }
+        if snapshot() != before {
+            remember(before)
+            step = nil
+        }
         reset()
         check()
+    }
+
+    /// The next move that can be reasoned out, made on the board, with the reason below.
+    func hint() {
+        if reported { return }
+        let before = snapshot()
+        guard let found = play.hint() else { return }
+        remember(before)
+        step = found
+        check()
+    }
+
+    /// Per piece its position, -1 in the tray.
+    func snapshot() -> [Int] {
+        var values = [Int]()
+        for position in play.positions { values.append(position ?? -1) }
+        return values
+    }
+
+    func remember(_ board: [Int]) {
+        var copy = history
+        copy.append(board)
+        if copy.count > 200 { copy.removeFirst() }
+        history = copy
+    }
+
+    func undo() {
+        if reported || history.isEmpty { return }
+        var copy = history
+        let board = copy.removeLast()
+        history = copy
+        var positions = [Int?]()
+        for value in board { positions.append(value >= 0 ? value : nil) }
+        play.restore(positions: positions, hints: play.hints)
+        step = nil
+        persist()
     }
 
     /// Puts the dragged block where it floats: its top left square is the one nearest to
@@ -315,21 +381,18 @@ struct BlocksBoardView: View {
         touchPiece = -1
         touchFromBoard = false
         dragging = false
+        dragBefore = [Int]()
     }
 
     func persist() {
-        var values = [Int]()
-        for position in play.positions { values.append(position ?? -1) }
-        model.save(hints: play.hints, values: values, lists: [[Int]]())
+        model.save(hints: play.hints, values: snapshot(), lists: [[Int]]())
     }
 
     func check() {
         persist()
         if play.isSolved && !reported {
             reported = true
-            var answer = [Int]()
-            for position in play.positions { answer.append(position ?? -1) }
-            onSolved(play.hints, Answer.list(answer))
+            onSolved(play.hints, Answer.list(snapshot()))
         }
     }
 }
