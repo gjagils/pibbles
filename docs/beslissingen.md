@@ -104,3 +104,32 @@ mag worden teruggedraaid; de reden staat erbij.
       november zijn Patterns, Stars, Links, Logic (za/zo) en Blocks (za/zo) anders. De
       weekpakketten van 23 en 30 november op de server zijn vervangen. Het prototype en de
       vingerafdrukken in de tests zijn bijgewerkt.
+26. **Editie 2: beredeneerbaar, makkelijker, hint met uitleg, stap terug** (26 november, na
+    feedback van de eigenaar: "donderdag is zondagniveau", "puzzels moeten logisch op te lossen
+    zijn", "een hint moet de volgende te beredeneren zet zijn met uitleg", "reset en één stap
+    terug").
+    - Elke soort heeft een redeneerder in Core (`LogicReasoner`, `PatternsReasoner`,
+      `NumbersReasoner`, `SumsReasoner`, `StarsReasoner`, `LinksReasoner`, `BlocksReasoner`). Die
+      geeft vanaf het bord zoals het is de volgende zet (`HintStep`) met de reden in het Engels
+      en Nederlands en een niveau: 1 direct te zien, 2 één stap verder kijken, 3 het zwaarste.
+    - De generator gebruikt dezelfde redeneerder: een puzzel komt er alleen door als hij stap
+      voor stap op te lossen is binnen het niveau van de weekdag (`docs/puzzels.md`). Maandag
+      en dinsdag alleen niveau 1; het weekend hooguit niveau 2 met een enkele keer 3.
+    - **Editie** (`PuzzleEdition`): dagen tot en met 25 november 2026 houden de oude generator
+      (editie 1), zodat archief en oude weekpakketten kloppen. Vanaf donderdag 26 november
+      geldt editie 2. De eigenaar wilde de dag zelf al meenemen om te oefenen; een toestel met
+      build 2 krijgt die dag andere puzzels dan de server en zijn uitslag wordt afgekeurd.
+      Een opgeslagen spel van editie 1 op die dag wordt niet over de nieuwe puzzel gelegd
+      (`SavedGame.key`).
+    - Duo is de hele week 6×6 (de eigenaar: "8 was te groot, hou de hele week maar op 6").
+    - Hint: vult de zet in, markeert de vakken (mosterd rand) en de reden (mosterd vlak) en
+      toont de uitleg op de plek van de knoppen tot de volgende zet. Een fout op het bord
+      wordt eerst hersteld, met de reden waarom het niet kan: de regel die breekt, of waar het
+      verderop vastloopt als je de redeneerder vanaf die fout volgt. "Klopt niet, moet X zijn"
+      zonder reden vond de eigenaar niet genoeg.
+    - Onder elk bord: Opnieuw, Stap terug, Hint, met tekst erbij. Opnieuw is zelf ook terug te
+      draaien. Stap terug bewaart tot 200 standen per puzzel, niet over een herstart heen.
+    - Blocks, editie 2, volgt het prototype niet meer: `prototype/logic.js` blijft gelijk aan
+      editie 1 (de tests met prototypewaarden bewaken dat), editie 2 bestaat alleen in Swift.
+    - De vijf andere soorten dan Duo en Pixels zijn door deelagenten in eigen werkmappen
+      gebouwd en daarna samengevoegd; de Kotlin-tests draaien op het geheel.

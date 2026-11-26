@@ -13,6 +13,9 @@ regels van de eerste puzzel (Randsom, werknaam), weekritme, reeks en jokers, opz
   voor een niveau en seed dezelfde puzzel geven. `PuzzleGeneratorTests` bewaakt dat met
   waarden uit het prototype. Wie de generator, de vormenlijst of de volgorde daarvan
   wijzigt, verandert alle puzzels en moet die waarden opnieuw uit het prototype halen.
+- Editie 2 (vanaf 26 november 2026, `PuzzleEdition`): elke puzzel is stap voor stap op te
+  lossen met de redeneerder van zijn soort (`…Reasoner`), die ook de hint met uitleg geeft.
+  Dagen daarvoor houden editie 1. Het prototype volgt alleen editie 1. Zie `docs/puzzels.md`.
 - Zustersapps: Hoeveelishet (`~/Github/hoeveelishet`) en SquashAnalyzer. Opzet (Skip,
   Cloudflare Worker) komt daar vandaan. Domein: pibbles.app (Cloudflare).
 
