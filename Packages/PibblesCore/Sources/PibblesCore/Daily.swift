@@ -36,7 +36,8 @@ public enum Daily {
 
     public static func sums(day: Int) -> SumsPuzzle {
         return SumsGenerator.generate(weekday: PuzzleCalendar.weekday(day: day),
-                                      seed: PuzzleKind.sums.seed(dateKey: PuzzleCalendar.dateKey(day: day)))
+                                      seed: PuzzleKind.sums.seed(dateKey: PuzzleCalendar.dateKey(day: day)),
+                                      edition: PuzzleEdition.of(day: day))
     }
 
     /// "Easy", "Medium" or "Hard" for a weekday: Monday–Tuesday, Wednesday–Friday, weekend.

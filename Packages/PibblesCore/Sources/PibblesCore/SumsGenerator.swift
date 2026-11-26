@@ -52,6 +52,90 @@ public enum SumsGenerator {
             ?? fallback(size: size)
     }
 
+    /// Edition 2 (from 27 November 2026): only puzzles that `SumsReasoner` solves from the
+    /// empty board, with steps up to the weekday's level. Same sizes, gentler blocks.
+    ///
+    /// Per attempt: a random Latin square and random cages as before (with the weights
+    /// below), then the reasoner solves it. Where it gets stuck, a random open square is
+    /// split off its block as a single square; when it needs more hard steps than the day
+    /// allows, the square of a random one of those steps is split off. At most
+    /// `logicalSplits[weekday]` splits; after that the attempt is dropped and the next one
+    /// continues with the same random stream. The last attempt splits until it fits, which
+    /// always ends: a block of one square is a level 1 step.
+    /// A puzzle the reasoner solves has one solution: every step is forced.
+    static let logicalWeights: [[Int]] = [
+        [30, 50, 20, 0],
+        [25, 50, 22, 3],
+        [20, 48, 27, 5],
+        [18, 47, 29, 6],
+        [16, 46, 30, 8],
+        [14, 46, 30, 10],
+        [10, 44, 34, 12],
+    ]
+    /// The hardest step allowed per weekday.
+    static let logicalLevels: [Int] = [1, 1, 2, 2, 2, 2, 3]
+    /// The most steps above level 1 per weekday.
+    static let logicalHardSteps: [Int] = [0, 0, 1, 2, 3, 36, 36]
+    /// The most level 3 steps per weekday.
+    static let logicalTopSteps: [Int] = [0, 0, 0, 0, 0, 0, 2]
+    static let logicalSplits: [Int] = [2, 1, 2, 2, 1, 2, 1]
+
+    public static func generate(weekday: Int, seed: String, edition: Int) -> SumsPuzzle {
+        if edition < 2 { return generate(weekday: weekday, seed: seed) }
+        let day = ((weekday % 7) + 7) % 7
+        let size = sizes[day]
+        let random = SeededRandom(seed: StringHash.fnv1a("sums2|\(day)|\(seed)"))
+        var attempt = 1
+        while attempt < maxAttempts {
+            if let built = buildLogical(size: size, day: day, splits: logicalSplits[day], random: random) {
+                return built
+            }
+            attempt += 1
+        }
+        return buildLogical(size: size, day: day, splits: size * size, random: random)
+            ?? fallback(size: size)
+    }
+
+    /// nil when the puzzle still does not fit the day after `splits` splits.
+    private static func buildLogical(size: Int, day: Int, splits: Int, random: SeededRandom) -> SumsPuzzle? {
+        let solution = latinSquare(size: size, random: random)
+        var cages = randomCages(size: size, weights: logicalWeights[day], solution: solution, random: random)
+        var left = splits
+        while true {
+            let sums = cageSums(cages, solution)
+            let trace = SumsReasoner.solve(size: size, cages: cages, sums: sums, maxLevel: logicalLevels[day])
+            // The squares to choose from for a split.
+            var choice = [Int]()
+            if trace.solved {
+                var hard = [Int]()
+                var top = [Int]()
+                var k = 0
+                while k < trace.levels.count {
+                    if trace.levels[k] > 1 { hard.append(trace.cells[k]) }
+                    if trace.levels[k] > 2 { top.append(trace.cells[k]) }
+                    k += 1
+                }
+                if top.count > logicalTopSteps[day] {
+                    choice = top
+                } else if hard.count > logicalHardSteps[day] {
+                    choice = hard
+                } else {
+                    return SumsPuzzle(size: size, cages: cages, sums: sums, solution: solution)
+                }
+            } else {
+                var cell = 0
+                while cell < size * size {
+                    if trace.grid[cell] == 0 { choice.append(cell) }
+                    cell += 1
+                }
+            }
+            if choice.isEmpty || left <= 0 { return nil }
+            let picked = choice[random.nextInt(choice.count)]
+            cages = splitOff(cages, cell: picked, size: size)
+            left -= 1
+        }
+    }
+
     /// Never used (the last attempt always ends unique); keeps `generate` total: a cyclic
     /// square with every cell its own cage.
     private static func fallback(size: Int) -> SumsPuzzle {
