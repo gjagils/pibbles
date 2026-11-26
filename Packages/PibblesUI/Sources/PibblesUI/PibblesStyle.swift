@@ -151,7 +151,8 @@ public enum KindInfo {
         case PuzzleKind.links:
             return [T.s("Draw a line between the two dots of each colour.", "Trek een lijn tussen de twee stippen van elke kleur."),
                     T.s("Lines never cross or share a square.", "Lijnen kruisen niet en delen geen vak."),
-                    T.s("Together the lines fill the whole board.", "Samen vullen de lijnen het hele veld.")]
+                    T.s("Together the lines fill the whole board.", "Samen vullen de lijnen het hele veld."),
+                    T.s("A line never runs alongside itself.", "Een lijn loopt nooit langs zichzelf.")]
         case PuzzleKind.sums:
             return [T.s("Fill every square with a number from 1 up to the size of the board.", "Vul elk vak met een getal van 1 tot de grootte van het veld."),
                     T.s("Each number appears once in every row and column.", "Elk getal staat één keer in elke rij en kolom."),
