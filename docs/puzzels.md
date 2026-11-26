@@ -39,6 +39,7 @@ binnen de grenzen van de weekdag:
 | Signs | één getal past, of een getal kan op één plek, van het bord af te lezen | hetzelfde na het volgen van de tekens | niveau 2 hooguit 0, 0, 1, 2, 3, 6, 12 keer |
 | Sums | blok van één, laatste vak van blok of lijn, som met één combinatie | combinaties van het blok tegen rij en kolom | boven niveau 1 hooguit 0, 0, 1, 2, 3 keer; zondag hooguit 2 keer niveau 3 |
 | Stars | lijn of gebied met één vrij vak | gebied in één lijn, vak dat een gebied of lijn blokkeert | boven niveau 1: 1, 2, 2–3, 3–4, 3–5, 4–6, 5–8; zondag hooguit 1 keer niveau 3 |
+| Blocks | blok heeft één plek, alleen dit blok bereikt een lijn, tellen wat de andere blokken kunnen vullen | de som van een lijn, of één stap vooruit: elke andere plek loopt meteen vast | niveau 2 hooguit 0, 0, 1, 1, 2, 3, 8 keer; de generator bouwt het bord blok voor blok op |
 | Links | lijn kan één kant op, doorgang, aansluiten | één stap vooruit kijken: de andere kant loopt meteen vast | niveau 2 hooguit 0, 0, 1, 2, 3, 4, 6 keer |
 
 Wie een redeneerder of zijn volgorde van stappen wijzigt, verandert de puzzels van editie 2
