@@ -52,7 +52,13 @@ public enum PuzzleEdition {
     /// Thursday 26 November 2026.
     public static let logicalFromDay = 325
 
+    /// Edition 3, from Sunday 29 November 2026: the same reasoners, gentler limits per
+    /// weekday and boards that grow at most once a week (Links twice). Each generator keeps
+    /// its edition 2 tables in places 0…6 and the edition 3 ones in 7…13.
+    public static let gentleFromDay = 328
+
     public static func of(day: Int) -> Int {
+        if day >= gentleFromDay { return 3 }
         return day >= logicalFromDay ? 2 : 1
     }
 }

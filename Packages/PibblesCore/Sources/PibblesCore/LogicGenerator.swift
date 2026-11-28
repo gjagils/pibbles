@@ -32,13 +32,20 @@ public enum LogicGenerator {
     /// puzzle can still be reasoned out (`LogicReasoner`) with steps up to the weekday's
     /// level; the easy days keep a few extra givens.
     public static let logicalSize = 6
-    static let logicalKeep: [Int] = [6, 4, 2, 0, 0, 0, 0]
-    static let logicalLevels: [Int] = [1, 1, 1, 1, 1, 2, 2]
+    static let logicalKeep: [Int] = [6, 4, 2, 0, 0, 0, 0,
+        12, 9, 5, 3, 1, 0, 0]
+    static let logicalLevels: [Int] = [1, 1, 1, 1, 1, 2, 2,
+        1, 1, 1, 1, 1, 2, 2]
+
+    /// The most level 2 steps (edition 3 limits the weekend).
+    static let logicalMaxHard: [Int] = [99, 99, 99, 99, 99, 99, 99,
+        0, 0, 0, 0, 0, 2, 3]
 
     public static func generate(weekday: Int, seed: String, edition: Int) -> LogicPuzzle {
         if edition < 2 { return generate(weekday: weekday, seed: seed) }
         let day = ((weekday % 7) + 7) % 7
         let size = logicalSize
+        let setting = day + (edition >= 3 ? 7 : 0)
         let random = SeededRandom(seed: StringHash.fnv1a("logic2|\(day)|\(seed)"))
         let count = size * size
         var solution = fallbackGrid(size: size)
@@ -47,11 +54,13 @@ public enum LogicGenerator {
         }
         let order = NumbersGenerator.shuffled(Array(0..<count), random)
         var givens = solution
-        let tries = max(0, count - logicalKeep[day])
+        let tries = max(0, count - logicalKeep[setting])
         for step in 0..<tries {
             let index = order[step]
             givens[index] = -1
-            if LogicReasoner.grade(size: size, givens: givens, maxLevel: logicalLevels[day]) == nil {
+            if let grade = LogicReasoner.grade(size: size, givens: givens, maxLevel: logicalLevels[setting]) {
+                if grade.hardSteps > logicalMaxHard[setting] { givens[index] = solution[index] }
+            } else {
                 givens[index] = solution[index]
             }
         }

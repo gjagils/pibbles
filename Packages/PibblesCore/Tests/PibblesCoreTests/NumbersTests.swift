@@ -503,12 +503,12 @@ final class NumbersEditionTwoTests: XCTestCase {
                                                      edition: PuzzleEdition.of(day: day)))
         }
         XCTAssertEqual(PuzzleEdition.of(day: 200), 1)
-        XCTAssertEqual(PuzzleEdition.of(day: 400), 2)
+        XCTAssertEqual(PuzzleEdition.of(day: PuzzleEdition.logicalFromDay), 2)
     }
 
     func testLimitsPerWeekday() {
-        XCTAssertEqual(NumbersGenerator.logicalLevels, [1, 1, 2, 2, 2, 2, 2])
-        XCTAssertEqual(NumbersGenerator.logicalHard, [0, 0, 1, 2, 3, 6, 12])
+        XCTAssertEqual(Array(NumbersGenerator.logicalLevels[0..<7]), [1, 1, 2, 2, 2, 2, 2])
+        XCTAssertEqual(Array(NumbersGenerator.logicalHard[0..<7]), [0, 0, 1, 2, 3, 6, 12])
     }
 
     /// Unique, and solved by following the hints from the givens, with no step above the

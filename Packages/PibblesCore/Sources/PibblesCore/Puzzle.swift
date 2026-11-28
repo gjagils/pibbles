@@ -60,10 +60,14 @@ public enum PuzzleGenerator {
     /// Edition 2, per weekday Monday … Sunday: the hardest step the reasoner may need, how
     /// many steps above level 1 a puzzle has at least and at most, and how many spots a
     /// block may have when the player has to look ahead for it.
-    static let logicalLevels: [Int] = [1, 1, 2, 2, 2, 2, 2]
-    static let logicalMinHard: [Int] = [0, 0, 0, 0, 0, 1, 2]
-    static let logicalMaxHard: [Int] = [0, 0, 1, 1, 2, 3, 8]
-    static let logicalWidest: [Int] = [64, 64, 6, 6, 10, 12, 64]
+    static let logicalLevels: [Int] = [1, 1, 2, 2, 2, 2, 2,
+        1, 1, 2, 2, 2, 2, 2]
+    static let logicalMinHard: [Int] = [0, 0, 0, 0, 0, 1, 2,
+        0, 0, 0, 0, 0, 0, 0]
+    static let logicalMaxHard: [Int] = [0, 0, 1, 1, 2, 3, 8,
+        0, 0, 1, 1, 2, 2, 3]
+    static let logicalWidest: [Int] = [64, 64, 6, 6, 10, 12, 64,
+        64, 64, 6, 6, 10, 10, 12]
     static let logicalSmallFrom = 6
     static let logicalTries = 200000
     static let logicalPatience = 1500
@@ -78,9 +82,10 @@ public enum PuzzleGenerator {
     /// reasoner still solves the whole board. Swift and Kotlin only; the prototype does
     /// not know edition 2.
     public static func generate(weekday: Int, seed: String, edition: Int) -> Puzzle? {
-        let level = WeekSchedule.level(weekday: weekday)
+        let level = WeekSchedule.level(weekday: weekday, edition: edition)
         if edition < 2 { return generate(level: level, seed: seed) }
         let day = ((weekday % 7) + 7) % 7
+        let setting = day + (edition >= 3 ? 7 : 0)
         let size = level.size
         let shapes = ShapeCatalog.all
         let random = SeededRandom(seed: StringHash.fnv1a("blocks2|\(day)|\(seed)"))
@@ -136,13 +141,13 @@ public enum PuzzleGenerator {
             let complete = nextKeys.count == level.pieceCount
             guard let next = finished(level: level, keys: nextKeys, positions: nextPositions, complete: complete) else { continue }
             let reached = BlocksReasoner.progress(size: size, pieces: next.pieces, rows: next.rows, cols: next.cols,
-                                                  maxLevel: logicalLevels[day], widest: logicalWidest[day])
-            if reached.steps < nextKeys.count || reached.hardSteps > logicalMaxHard[day] { continue }
+                                                  maxLevel: logicalLevels[setting], widest: logicalWidest[setting])
+            if reached.steps < nextKeys.count || reached.hardSteps > logicalMaxHard[setting] { continue }
             keys = nextKeys
             positions = nextPositions
             if grow { masks.append(wanted) } else { masks[index] = wanted }
             idle = 0
-            if complete && reached.hardSteps >= logicalMinHard[day] {
+            if complete && reached.hardSteps >= logicalMinHard[setting] {
                 // The reasoner only makes forced moves, so this cannot fail; the solver is
                 // the second opinion on "exactly one solution".
                 let result = Solver.countSolutions(size: size, shapeKeys: next.pieces, rows: next.rows, cols: next.cols,

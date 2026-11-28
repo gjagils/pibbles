@@ -23,6 +23,9 @@ final class DailyTests: XCTestCase {
         XCTAssertEqual(PuzzleEdition.logicalFromDay, start)
         XCTAssertEqual(PuzzleEdition.of(day: start - 1), 1)
         XCTAssertEqual(PuzzleEdition.of(day: start), 2)
+        XCTAssertEqual(PuzzleEdition.gentleFromDay, PuzzleCalendar.dayNumber(year: 2026, month: 11, day: 29))
+        XCTAssertEqual(PuzzleEdition.of(day: PuzzleEdition.gentleFromDay - 1), 2)
+        XCTAssertEqual(PuzzleEdition.of(day: PuzzleEdition.gentleFromDay), 3)
         // Duo stays 6 × 6 all week.
         XCTAssertEqual(Daily.logic(day: start + 2).size, 6)
     }

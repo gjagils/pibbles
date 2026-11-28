@@ -698,7 +698,8 @@ final class StarsEditionTwoTests: XCTestCase {
                         4, 4, 6, 6, 6, 5, 5, 4, 6, 6, 5, 5, 5, 5, 6, 6, 6, 6, 5, 5, 5])
         solutions.append([3, 6, 0, 4, 1, 5, 2])
         for weekday in 0..<7 {
-            let puzzle = Daily.stars(day: monday + weekday)
+            let seed = PuzzleKind.stars.seed(dateKey: PuzzleCalendar.dateKey(day: monday + weekday))
+            let puzzle = StarsGenerator.generate(weekday: weekday, seed: seed, edition: 2)
             XCTAssertEqual(puzzle.regions, regions[weekday], "weekday \(weekday)")
             XCTAssertEqual(puzzle.solution, solutions[weekday], "weekday \(weekday)")
         }

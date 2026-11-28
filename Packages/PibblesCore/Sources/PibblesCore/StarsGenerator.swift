@@ -49,24 +49,32 @@ public enum StarsGenerator {
     /// is limited to the easy steps (`gentle`), the fewest and most steps above level 1, and
     /// the most level 3 steps. Monday is one easy insight and then only "one square left";
     /// the weekend takes more looking, with at most one level 3 step on Sunday.
-    static let logicalLevels: [Int] = [2, 2, 2, 2, 2, 2, 3]
-    static let logicalGentle: [Bool] = [true, true, false, false, false, false, false]
-    static let logicalMinHard: [Int] = [1, 2, 2, 3, 3, 4, 5]
-    static let logicalMaxHard: [Int] = [1, 2, 3, 4, 5, 6, 8]
-    static let logicalMaxThird: [Int] = [0, 0, 0, 0, 0, 0, 1]
+    static let logicalLevels: [Int] = [2, 2, 2, 2, 2, 2, 3,
+        2, 2, 2, 2, 2, 2, 2]
+    static let logicalGentle: [Bool] = [true, true, false, false, false, false, false,
+        true, true, false, false, false, false, false]
+    static let logicalMinHard: [Int] = [1, 2, 2, 3, 3, 4, 5,
+        1, 1, 1, 2, 2, 2, 3]
+    static let logicalMaxHard: [Int] = [1, 2, 3, 4, 5, 6, 8,
+        1, 1, 2, 2, 3, 3, 4]
+    static let logicalMaxThird: [Int] = [0, 0, 0, 0, 0, 0, 1,
+        0, 0, 0, 0, 0, 0, 0]
     static let logicalAttempts = 1000
+    /// Edition 3: the board grows once.
+    public static let gentleSizes: [Int] = [5, 5, 5, 6, 6, 6, 6]
 
     public static func generate(weekday: Int, seed: String, edition: Int) -> StarsPuzzle {
         if edition < 2 { return generate(weekday: weekday, seed: seed) }
-        return logicalGeneration(weekday: weekday, seed: seed).puzzle
+        return logicalGeneration(weekday: weekday, seed: seed, edition: edition).puzzle
     }
 
     /// The same steps per attempt as edition 1 (placement, regions, repair, good shapes),
     /// then the reasoner decides. Should no attempt fit the weekday (not seen for any tested
     /// seed), the easiest puzzle met that can be reasoned out at all is returned.
-    static func logicalGeneration(weekday: Int, seed: String) -> StarsGeneration {
+    static func logicalGeneration(weekday: Int, seed: String, edition: Int = 2) -> StarsGeneration {
         let day = ((weekday % 7) + 7) % 7
-        let size = sizes[day]
+        let setting = day + (edition >= 3 ? 7 : 0)
+        let size = edition >= 3 ? gentleSizes[day] : sizes[day]
         let random = SeededRandom(seed: StringHash.fnv1a("stars2|\(day)|\(seed)"))
         var spare: StarsPuzzle? = nil
         var spareScore = 0
@@ -77,10 +85,10 @@ public enum StarsGenerator {
             if repair(size: size, regions: regions, solution: solution, strict: true, random: random)
                 && goodShapes(size: size, regions: regions) {
                 let ids = regions.ids
-                if let counts = StarsReasoner.levelCounts(size: size, regions: ids, maxLevel: logicalLevels[day],
-                                                          gentle: logicalGentle[day]) {
+                if let counts = StarsReasoner.levelCounts(size: size, regions: ids, maxLevel: logicalLevels[setting],
+                                                          gentle: logicalGentle[setting]) {
                     let hard = counts[1] + counts[2]
-                    if hard >= logicalMinHard[day] && hard <= logicalMaxHard[day] && counts[2] <= logicalMaxThird[day] {
+                    if hard >= logicalMinHard[setting] && hard <= logicalMaxHard[setting] && counts[2] <= logicalMaxThird[setting] {
                         return StarsGeneration(puzzle: StarsPuzzle(size: size, regions: ids, solution: solution),
                                                attempts: attempt + 1)
                     }

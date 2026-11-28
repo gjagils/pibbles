@@ -965,7 +965,8 @@ final class LinksLogicalGeneratorTests: XCTestCase {
         ]
         let monday = PuzzleCalendar.dayNumber(year: 2026, month: 11, day: 30)
         for weekday in 0..<7 {
-            XCTAssertEqual(Daily.links(day: monday + weekday).ends, expected[weekday], "weekday \(weekday)")
+            let seed = PuzzleKind.links.seed(dateKey: PuzzleCalendar.dateKey(day: monday + weekday))
+            XCTAssertEqual(LinksGenerator.generate(weekday: weekday, seed: seed, edition: 2).ends, expected[weekday], "weekday \(weekday)")
         }
     }
 

@@ -56,19 +56,28 @@ public enum NumbersGenerator {
     ///    the same way; the last `logicalSpare` signs of that order are not tried. So the
     ///    easier days keep more than they strictly need.
     /// Solvable by the reasoner means exactly one solution: every step is forced.
-    static let logicalLevels: [Int] = [1, 1, 2, 2, 2, 2, 2]
-    static let logicalHard: [Int] = [0, 0, 1, 2, 3, 6, 12]
-    static let logicalGivens: [Int] = [4, 3, 4, 3, 2, 3, 2]
-    static let logicalSpare: [Int] = [6, 4, 4, 3, 1, 2, 0]
-    static let logicalSpareGivens: [Int] = [3, 2, 2, 1, 0, 1, 0]
+    static let logicalLevels: [Int] = [1, 1, 2, 2, 2, 2, 2,
+        1, 1, 2, 2, 2, 2, 2]
+    static let logicalHard: [Int] = [0, 0, 1, 2, 3, 6, 12,
+        0, 0, 1, 1, 2, 3, 4]
+    static let logicalGivens: [Int] = [4, 3, 4, 3, 2, 3, 2,
+        5, 4, 3, 4, 3, 3, 2]
+    static let logicalSpare: [Int] = [6, 4, 4, 3, 1, 2, 0,
+        8, 6, 4, 4, 3, 2, 1]
+    static let logicalSpareGivens: [Int] = [3, 2, 2, 1, 0, 1, 0,
+        4, 3, 2, 2, 1, 1, 1]
+
+    /// Edition 3: the board grows once.
+    public static let gentleSizes: [Int] = [4, 4, 4, 5, 5, 5, 5]
 
     public static func generate(weekday: Int, seed: String, edition: Int) -> NumbersPuzzle {
         if edition < 2 { return generate(weekday: weekday, seed: seed) }
         let day = ((weekday % 7) + 7) % 7
-        let size = sizes[day]
+        let setting = day + (edition >= 3 ? 7 : 0)
+        let size = edition >= 3 ? gentleSizes[day] : sizes[day]
         let cells = size * size
-        let maxLevel = logicalLevels[day]
-        let maxHard = logicalHard[day]
+        let maxLevel = logicalLevels[setting]
+        let maxHard = logicalHard[setting]
         let random = SeededRandom(seed: StringHash.fnv1a("numbers2|\(day)|\(seed)"))
         let solution = latinSquare(size: size, random: random)
 
@@ -85,12 +94,12 @@ public enum NumbersGenerator {
         var givens = Array(repeating: 0, count: cells)
         var placed = 0
         while placed < cells {
-            if placed >= logicalGivens[day] && reasoned(size, givens, all, maxLevel, maxHard) { break }
+            if placed >= logicalGivens[setting] && reasoned(size, givens, all, maxLevel, maxHard) { break }
             givens[order[placed]] = solution[order[placed]]
             placed += 1
         }
 
-        var step = placed - 1 - logicalSpareGivens[day]
+        var step = placed - 1 - logicalSpareGivens[setting]
         while step >= 0 {
             let index = order[step]
             givens[index] = 0
@@ -99,7 +108,7 @@ public enum NumbersGenerator {
         }
         var keep = Array(repeating: true, count: all.count)
         var kept = all
-        let tries = max(0, all.count - logicalSpare[day])
+        let tries = max(0, all.count - logicalSpare[setting])
         step = 0
         while step < tries {
             keep[signOrder[step]] = false

@@ -46,12 +46,17 @@ public enum PatternsGenerator {
     /// Edition 2 (from 26 November 2026): the same grids, but only a puzzle with at most
     /// `logicalHardSteps` level-2 steps for `PatternsReasoner` (lines that need what other
     /// lines settled first). Monday is read straight off the numbers.
-    static let logicalHardSteps: [Int] = [0, 1, 1, 2, 2, 3, 4]
+    static let logicalHardSteps: [Int] = [0, 1, 1, 2, 2, 3, 4,
+        0, 0, 1, 1, 2, 2, 3]
+
+    /// Edition 3: the board grows once.
+    public static let gentleSizes: [Int] = [5, 5, 5, 6, 6, 6, 6]
 
     public static func generate(weekday: Int, seed: String, edition: Int) -> PatternsPuzzle {
         if edition < 2 { return generate(weekday: weekday, seed: seed) }
         let day = weekday < 0 ? 0 : (weekday > 6 ? 6 : weekday)
-        let size = sizes[day]
+        let setting = day + (edition >= 3 ? 7 : 0)
+        let size = edition >= 3 ? gentleSizes[day] : sizes[day]
         let random = SeededRandom(seed: StringHash.fnv1a("patterns2|\(day)|\(seed)"))
         var attempt = 0
         while attempt < maxAttempts {
@@ -60,7 +65,7 @@ public enum PatternsGenerator {
             let puzzle = PatternsRules.puzzle(size: size, solution: grid)
             if !hasFewDullLines(puzzle) { continue }
             if let grade = PatternsReasoner.grade(size: size, rowClues: puzzle.rowClues, colClues: puzzle.colClues, maxLevel: 2) {
-                if grade.hardSteps <= logicalHardSteps[day] { return puzzle }
+                if grade.hardSteps <= logicalHardSteps[setting] { return puzzle }
             }
         }
         return PatternsRules.puzzle(size: size, solution: Array(repeating: 1, count: size * size))

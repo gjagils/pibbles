@@ -133,3 +133,18 @@ mag worden teruggedraaid; de reden staat erbij.
       editie 1 (de tests met prototypewaarden bewaken dat), editie 2 bestaat alleen in Swift.
     - De vijf andere soorten dan Duo en Pixels zijn door deelagenten in eigen werkmappen
       gebouwd en daarna samengevoegd; de Kotlin-tests draaien op het geheel.
+27. **Editie 3: nog makkelijker, borden groeien hooguit één keer** (28 november, voorstel
+    goedgekeurd door de eigenaar; gaat in op zondag 29 november, zodat de puzzels en de
+    ranglijst van zaterdag blijven staan).
+    - Aanleiding: "de moeilijkheid moet omlaag, maandag en dinsdag makkelijker en zaterdag en
+      zondag dus ook; de velden hoeven vrijwel niet te groeien, hooguit één keer, op Links na".
+    - Maten: Blocks, Stars en Pixels 5, 5, 5, 6, 6, 6, 6; Signs en Sums 4, 4, 4, 5, 5, 5, 5;
+      Duo 6; Links blijft 5, 5, 6, 6, 6, 7, 7. Blocks heeft 4, 4, 5, 5, 6, 6, 7 blokken.
+    - Stappen boven niveau 1 per weekdag: zie de tabel in `docs/puzzels.md`. Niveau 3 komt
+      niet meer voor. Maandag en dinsdag krijgen extra hulp: Duo 12 en 9 extra gegeven vakken,
+      Signs meer getallen en tekens (elke dag minstens één getal), Sums meer blokken van één
+      vak, Links meer kleuren.
+    - Techniek: dezelfde generators en redeneerders als editie 2; elke instellingentabel
+      heeft de waarden van editie 2 op plek 0…6 en die van editie 3 op 7…13 (`setting`).
+      Editie 2 geeft daardoor nog precies dezelfde puzzels (26–28 november).
+    - Blocks op zondag kost in het slechtste geval ongeveer 250 ms om te maken op de Mac.

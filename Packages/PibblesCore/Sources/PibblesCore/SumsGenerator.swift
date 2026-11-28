@@ -71,28 +71,42 @@ public enum SumsGenerator {
         [16, 46, 30, 8],
         [14, 46, 30, 10],
         [10, 44, 34, 12],
+        [40, 45, 15, 0],
+        [32, 48, 20, 0],
+        [22, 50, 25, 3],
+        [20, 48, 27, 5],
+        [18, 47, 29, 6],
+        [16, 46, 30, 8],
+        [14, 46, 30, 10],
     ]
+    /// Edition 3: the board grows once.
+    public static let gentleSizes: [Int] = [4, 4, 4, 5, 5, 5, 5]
     /// The hardest step allowed per weekday.
-    static let logicalLevels: [Int] = [1, 1, 2, 2, 2, 2, 3]
+    static let logicalLevels: [Int] = [1, 1, 2, 2, 2, 2, 3,
+        1, 1, 2, 2, 2, 2, 2]
     /// The most steps above level 1 per weekday.
-    static let logicalHardSteps: [Int] = [0, 0, 1, 2, 3, 36, 36]
+    static let logicalHardSteps: [Int] = [0, 0, 1, 2, 3, 36, 36,
+        0, 0, 1, 1, 2, 3, 4]
     /// The most level 3 steps per weekday.
-    static let logicalTopSteps: [Int] = [0, 0, 0, 0, 0, 0, 2]
-    static let logicalSplits: [Int] = [2, 1, 2, 2, 1, 2, 1]
+    static let logicalTopSteps: [Int] = [0, 0, 0, 0, 0, 0, 2,
+        0, 0, 0, 0, 0, 0, 0]
+    static let logicalSplits: [Int] = [2, 1, 2, 2, 1, 2, 1,
+        3, 2, 2, 2, 2, 2, 2]
 
     public static func generate(weekday: Int, seed: String, edition: Int) -> SumsPuzzle {
         if edition < 2 { return generate(weekday: weekday, seed: seed) }
         let day = ((weekday % 7) + 7) % 7
-        let size = sizes[day]
+        let setting = day + (edition >= 3 ? 7 : 0)
+        let size = edition >= 3 ? gentleSizes[day] : sizes[day]
         let random = SeededRandom(seed: StringHash.fnv1a("sums2|\(day)|\(seed)"))
         var attempt = 1
         while attempt < maxAttempts {
-            if let built = buildLogical(size: size, day: day, splits: logicalSplits[day], random: random) {
+            if let built = buildLogical(size: size, day: setting, splits: logicalSplits[setting], random: random) {
                 return built
             }
             attempt += 1
         }
-        return buildLogical(size: size, day: day, splits: size * size, random: random)
+        return buildLogical(size: size, day: setting, splits: size * size, random: random)
             ?? fallback(size: size)
     }
 

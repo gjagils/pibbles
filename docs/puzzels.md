@@ -42,6 +42,23 @@ binnen de grenzen van de weekdag:
 | Blocks | blok heeft één plek, alleen dit blok bereikt een lijn, tellen wat de andere blokken kunnen vullen | de som van een lijn, of één stap vooruit: elke andere plek loopt meteen vast | niveau 2 hooguit 0, 0, 1, 1, 2, 3, 8 keer; de generator bouwt het bord blok voor blok op |
 | Links | lijn kan één kant op, doorgang, aansluiten | één stap vooruit kijken: de andere kant loopt meteen vast | niveau 2 hooguit 0, 0, 1, 2, 3, 4, 6 keer |
 
+### Editie 3 (vanaf 29 november 2026)
+
+Dezelfde redeneerders, lagere grenzen en borden die hooguit één keer groeien (Links twee
+keer). `PuzzleEdition.of(day:)` geeft 3; elke generator leest zijn tabel op plek 7…13.
+
+| Soort | Maten (ma … zo) | Stappen boven niveau 1, hooguit |
+|---|---|---|
+| Blocks | 5, 5, 5, 6, 6, 6, 6 met 4, 4, 5, 5, 6, 6, 7 blokken | 0, 0, 1, 1, 2, 2, 3 |
+| Duo | 6 | 0 t/m vrijdag, 2, 3; extra gegevens 12, 9, 5, 3, 1, 0, 0 |
+| Pixels | 5, 5, 5, 6, 6, 6, 6 | 0, 0, 1, 1, 2, 2, 3 |
+| Signs | 4, 4, 4, 5, 5, 5, 5 | 0, 0, 1, 1, 2, 3, 4; altijd minstens één gegeven getal |
+| Sums | 4, 4, 4, 5, 5, 5, 5 | 0, 0, 1, 1, 2, 3, 4 |
+| Stars | 5, 5, 5, 6, 6, 6, 6 | 1, 1, 1–2, 2, 2–3, 2–3, 3–4 |
+| Links | 5, 5, 6, 6, 6, 7, 7 | 0, 0, 1, 1, 2, 2, 3 |
+
+Niveau 3 komt in editie 3 niet voor.
+
 Wie een redeneerder of zijn volgorde van stappen wijzigt, verandert de puzzels van editie 2
 (de generator hangt ervan af) en moet de vingerafdrukken in de tests opnieuw vastleggen en
 de weekpakketten op de server vervangen.
