@@ -65,8 +65,11 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 
 ## Winkels
 
-Verhoog bij elke upload `versionCode` (`Android/app/build.gradle.kts`) en
-`CURRENT_PROJECT_VERSION` (`iOS/project.yml`). De AAB is ruim 20 MB (Skip zonder R8): de
+Drie lagen, alleen deze termen: **Productie** (stores), **Test** (TestFlight, Play-tests),
+**Lokaal** (eigen telefoon); regels en commando's in [docs/versies.md](docs/versies.md).
+Verander versie en build nooit met de hand: `scripts/version.py upload` vlak voor een
+upload naar Test, `scripts/version.py internal --new` voor een build op de eigen telefoon,
+`scripts/version.py show` voor de stand. De AAB is ruim 20 MB (Skip zonder R8): de
 browser-tool uploadt tot 10 MB, dus de eigenaar kiest het bestand zelf in de Play Console.
 
 ## Website testen

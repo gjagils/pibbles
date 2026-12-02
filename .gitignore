@@ -24,3 +24,6 @@ Android/.idea/
 Tools/*/.build/
 week-*.json
 output/
+# Local counter for builds on your own phone (scripts/version.py internal)
+.internal-build
+__pycache__/
