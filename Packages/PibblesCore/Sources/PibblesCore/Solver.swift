@@ -37,7 +37,8 @@ private struct OrderedShape {
 /// Every place one shape fits on the board, in position order. Per placement: the squares
 /// as a bit mask (boards are at most 8×8), and how much it takes from each row and column,
 /// packed one byte per row (see `SolverSearch`). Built once, stored in `let` arrays.
-private final class Placements {
+/// `BlocksReasoner` uses the same tables.
+final class Placements {
     let positions: [Int]
     let masks: [Int64]
     let rowTakes: [Int64]
@@ -74,6 +75,16 @@ private final class Placements {
         self.masks = masks
         self.rowTakes = rowTakes
         self.colTakes = colTakes
+    }
+
+    /// The index of the placement at a board position, or -1.
+    func option(at position: Int) -> Int {
+        var index = 0
+        while index < positions.count {
+            if positions[index] == position { return index }
+            index += 1
+        }
+        return -1
     }
 }
 

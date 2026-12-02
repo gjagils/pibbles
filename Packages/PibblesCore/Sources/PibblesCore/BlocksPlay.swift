@@ -113,29 +113,24 @@ public struct BlocksPlay: Hashable, Sendable {
         selected = puzzle.pieces.isEmpty ? nil : 0
     }
 
-    /// Puts one piece where the solution has it (a piece of the same shape counts too).
-    /// Returns false when there is nothing to show.
+    /// Makes the next move that can be reasoned out (`BlocksReasoner.next`): a block that
+    /// lies wrong goes back to the tray, else a block goes to the spot the numbers force.
+    /// Returns the step with its reason, or nil when there is nothing to show.
     @discardableResult
-    public mutating func hint() -> Bool {
-        if isSolved { return false }
-        var index = 0
-        while index < puzzle.pieces.count {
-            if !isCorrect(index) {
-                let key = puzzle.pieces[index]
-                // A solution spot of this shape that no correct piece holds yet.
-                var spot = 0
-                while spot < puzzle.pieces.count {
-                    if puzzle.pieces[spot] == key && !spotTaken(puzzle.solution[spot], key: key) {
-                        place(index, at: puzzle.solution[spot])
-                        hints += 1
-                        return true
-                    }
-                    spot += 1
-                }
-            }
-            index += 1
+    public mutating func hint() -> HintStep? {
+        if isSolved { return nil }
+        guard let step = BlocksReasoner.next(puzzle, positions: positions) else { return nil }
+        if step.cells.count != 1 || step.values.count != 1 { return nil }
+        let piece = step.cells[0]
+        if piece < 0 || piece >= positions.count { return nil }
+        if step.values[0] < 0 {
+            positions[piece] = nil
+            selected = piece
+        } else {
+            place(piece, at: step.values[0])
         }
-        return false
+        hints += 1
+        return step
     }
 
     /// The piece lies on a spot where the solution has a piece of its shape.
@@ -146,15 +141,6 @@ public struct BlocksPlay: Hashable, Sendable {
         while spot < puzzle.pieces.count {
             if puzzle.pieces[spot] == key && puzzle.solution[spot] == position { return true }
             spot += 1
-        }
-        return false
-    }
-
-    private func spotTaken(_ position: Int, key: String) -> Bool {
-        var index = 0
-        while index < positions.count {
-            if puzzle.pieces[index] == key && positions[index] == position { return true }
-            index += 1
         }
         return false
     }

@@ -21,6 +21,48 @@ Zeven soorten, in vier kramen: Blocks (Blocks), Logic (Duo = `logic`, Stars), Pa
 - **JSON** (weekpakket, server): elk puzzeltype is `Codable` met precies de velden
   hieronder; cellen rij voor rij, index = rij × breedte + kolom.
 
+## Editie 2: beredeneerbaar (vanaf 26 november 2026)
+
+`PuzzleEdition.of(day:)` kiest de generator: editie 1 tot en met 25 november 2026, daarna
+editie 2. `Daily` geeft de editie door; roep generators niet rechtstreeks aan met een dag.
+Editie 2 gebruikt per soort een eigen seed-voorvoegsel (`logic2|`, `patterns2|`, …).
+
+Elke soort heeft een `…Reasoner` met `next` (de volgende zet als `HintStep`, met uitleg in
+twee talen; een fout wordt eerst hersteld met de reden) en `grade` (lost op vanaf het begin
+tot een maximaal niveau). De generator laat alleen puzzels door die de redeneerder oplost
+binnen de grenzen van de weekdag:
+
+| Soort | Niveau 1 | Niveau 2 | Grens per weekdag (ma … zo) |
+|---|---|---|---|
+| Duo, 6×6 | paar, gat, helft van een kleur vol | één lijn afmaken kan maar op één manier | niveau 1 t/m vrijdag, weekend 2; extra gegevens 6, 4, 2, 0 … |
+| Pixels | lege, volle of passende lijn, overlap in een lege lijn | lijn met al iets erin | hooguit 0, 1, 1, 2, 2, 3, 4 stappen van niveau 2 |
+| Signs | één getal past, of een getal kan op één plek, van het bord af te lezen | hetzelfde na het volgen van de tekens | niveau 2 hooguit 0, 0, 1, 2, 3, 6, 12 keer |
+| Sums | blok van één, laatste vak van blok of lijn, som met één combinatie | combinaties van het blok tegen rij en kolom | boven niveau 1 hooguit 0, 0, 1, 2, 3 keer; zondag hooguit 2 keer niveau 3 |
+| Stars | lijn of gebied met één vrij vak | gebied in één lijn, vak dat een gebied of lijn blokkeert | boven niveau 1: 1, 2, 2–3, 3–4, 3–5, 4–6, 5–8; zondag hooguit 1 keer niveau 3 |
+| Blocks | blok heeft één plek, alleen dit blok bereikt een lijn, tellen wat de andere blokken kunnen vullen | de som van een lijn, of één stap vooruit: elke andere plek loopt meteen vast | niveau 2 hooguit 0, 0, 1, 1, 2, 3, 8 keer; de generator bouwt het bord blok voor blok op |
+| Links | lijn kan één kant op, doorgang, aansluiten | één stap vooruit kijken: de andere kant loopt meteen vast | niveau 2 hooguit 0, 0, 1, 2, 3, 4, 6 keer |
+
+### Editie 3 (vanaf 29 november 2026)
+
+Dezelfde redeneerders, lagere grenzen en borden die hooguit één keer groeien (Links twee
+keer). `PuzzleEdition.of(day:)` geeft 3; elke generator leest zijn tabel op plek 7…13.
+
+| Soort | Maten (ma … zo) | Stappen boven niveau 1, hooguit |
+|---|---|---|
+| Blocks | 5, 5, 5, 6, 6, 6, 6 met 4, 4, 5, 5, 6, 6, 7 blokken | 0, 0, 1, 1, 2, 2, 3 |
+| Duo | 6 | 0 t/m vrijdag, 2, 3; extra gegevens 12, 9, 5, 3, 1, 0, 0 |
+| Pixels | 5, 5, 5, 6, 6, 6, 6 | 0, 0, 1, 1, 2, 2, 3 |
+| Signs | 4, 4, 4, 5, 5, 5, 5 | 0, 0, 1, 1, 2, 3, 4; altijd minstens één gegeven getal |
+| Sums | 4, 4, 4, 5, 5, 5, 5 | 0, 0, 1, 1, 2, 3, 4 |
+| Stars | 5, 5, 5, 6, 6, 6, 6 | 1, 1, 1–2, 2, 2–3, 2–3, 3–4 |
+| Links | 5, 5, 6, 6, 6, 7, 7 | 0, 0, 1, 1, 2, 2, 3 |
+
+Niveau 3 komt in editie 3 niet voor.
+
+Wie een redeneerder of zijn volgorde van stappen wijzigt, verandert de puzzels van editie 2
+(de generator hangt ervan af) en moet de vingerafdrukken in de tests opnieuw vastleggen en
+de weekpakketten op de server vervangen.
+
 ## Blocks (Randsom)
 
 Zie `HANDOFF.md`. JSON: `{"size":5,"pieces":["I4v",...],"rows":[...],"cols":[...],"solution":[...]}`.
@@ -29,7 +71,7 @@ Controle: elk blok ligt binnen het veld op `solution[i]`, geen overlap, tellinge
 ## Logic (binaire puzzel)
 
 Vul elk vak met 0 of 1. Per rij en kolom evenveel nullen als enen; nergens drie gelijke
-naast of onder elkaar. Niveaus: 6, 6, 8, 8, 8, 8, 8. JSON:
+naast of onder elkaar. Niveaus: 6, 6, 8, 8, 8, 8, 8 (editie 2: altijd 6). JSON:
 `{"size":6,"givens":[-1,0,1,...],"solution":[0,1,...]}` (`-1` = leeg).
 
 ## Patterns (plaatjespuzzel)

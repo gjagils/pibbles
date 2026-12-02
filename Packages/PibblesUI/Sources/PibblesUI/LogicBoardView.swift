@@ -13,6 +13,10 @@ struct LogicBoardView: View {
     @State var values: [Int]
     @State var hints = 0
     @State var reported = false
+    /// Boards before each move, newest last: one step back pops the last one.
+    @State var history = [[Int]]()
+    /// The last hint, while its reason is on screen.
+    @State var step: HintStep? = nil
 
     init(puzzle: LogicPuzzle, width: Double, height: Double, model: PlayModel, onSolved: @escaping (Int, String) -> Void) {
         self.puzzle = puzzle
@@ -49,20 +53,25 @@ struct LogicBoardView: View {
                 }
             }
             .frame(width: width)
-            BoardControls(hints: hints, onHint: { hint() }, onClear: {
+            BoardControls(hints: hints, canUndo: !history.isEmpty && !reported, step: step, onHint: { hint() }, onUndo: { undo() }, onClear: {
+                if reported || values == puzzle.givens { return }
+                remember()
                 values = puzzle.givens
+                step = nil
                 persist()
-            })
+            }, onDismiss: { step = nil })
         }
     }
 
     func square(_ index: Int, bad: Bool) -> some View {
         let value = values[index]
         let given = puzzle.givens[index] >= 0
+        let hinted = step?.cells.contains(index) ?? false
+        let reason = step?.because.contains(index) ?? false
         return ZStack {
             RoundedRectangle(cornerRadius: cellSize * 0.2)
-                .fill(PibblesStyle.cell)
-                .overlay(RoundedRectangle(cornerRadius: cellSize * 0.2).stroke(PibblesStyle.line, lineWidth: 1.0))
+                .fill(reason ? PibblesStyle.mustard.opacity(0.28) : PibblesStyle.cell)
+                .overlay(RoundedRectangle(cornerRadius: cellSize * 0.2).stroke(hinted ? PibblesStyle.mustard : PibblesStyle.line, lineWidth: hinted ? 3.0 : 1.0))
             if value >= 0 {
                 Circle()
                     .fill(value == 0 ? PibblesStyle.teal : PibblesStyle.purple)
@@ -78,6 +87,8 @@ struct LogicBoardView: View {
         .frame(width: cellSize, height: cellSize)
         .onTapGesture {
             if given || reported { return }
+            remember()
+            step = nil
             var copy = values
             copy[index] = value < 0 ? 0 : (value == 0 ? 1 : -1)
             values = copy
@@ -85,14 +96,37 @@ struct LogicBoardView: View {
         }
     }
 
+    /// The next move that can be reasoned out, filled in, with the reason under the board.
     func hint() {
         if reported { return }
-        guard let index = CellHint.next(values: values, solution: puzzle.solution, givens: puzzle.givens, empty: -1) else { return }
+        guard let found = LogicReasoner.next(puzzle, values: values) else { return }
+        remember()
         var copy = values
-        copy[index] = puzzle.solution[index]
+        var k = 0
+        while k < found.cells.count {
+            copy[found.cells[k]] = found.values[k]
+            k += 1
+        }
         values = copy
+        step = found
         hints += 1
         check()
+    }
+
+    func remember() {
+        var copy = history
+        copy.append(values)
+        if copy.count > 200 { copy.removeFirst() }
+        history = copy
+    }
+
+    func undo() {
+        if reported || history.isEmpty { return }
+        var copy = history
+        values = copy.removeLast()
+        history = copy
+        step = nil
+        persist()
     }
 
     func persist() {

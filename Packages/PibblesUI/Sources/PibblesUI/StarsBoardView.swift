@@ -22,6 +22,12 @@ struct StarsBoardView: View {
     @State var lastTapCell = -1
     @State var lastTapTime = 0.0
     @State var valueBeforeTap = 0
+    /// Boards before each move, newest last: one step back pops the last one.
+    @State var history = [[Int]]()
+    /// The board when a drag began; it goes into `history` when the drag changed something.
+    @State var beforeDrag = [Int]()
+    /// The last hint, while its reason is on screen.
+    @State var step: HintStep? = nil
 
     init(puzzle: StarsPuzzle, width: Double, height: Double, model: PlayModel, onSolved: @escaping (Int, String) -> Void) {
         self.puzzle = puzzle
@@ -73,12 +79,16 @@ struct StarsBoardView: View {
                     .onChanged { value in touchMoved(x: value.location.x, y: value.location.y) }
                     .onEnded { value in touchEnded(x: value.location.x, y: value.location.y) }
             )
-            BoardControls(hints: hints, onHint: { hint() }, onClear: {
+            BoardControls(hints: hints, canUndo: !history.isEmpty && !reported, step: step, onHint: { hint() }, onUndo: { undo() }, onClear: {
                 var empty = [Int]()
                 for _ in 0..<(n * n) { empty.append(0) }
+                if reported || stars == empty { return }
+                remember(stars)
                 stars = empty
+                step = nil
+                lastTapCell = -1
                 persist()
-            })
+            }, onDismiss: { step = nil })
         }
     }
 
@@ -94,9 +104,26 @@ struct StarsBoardView: View {
         let thick = 2.5
         let thin = 1.2
         let value = stars[index]
+        let hinted = step?.cells.contains(index) ?? false
+        let reason = step?.because.contains(index) ?? false
         return ZStack {
             Rectangle().fill(PibblesStyle.cell)
             Rectangle().fill(areaColor(region))
+            // The reason of a hint: a mustard tile inside the square, so the colour of the
+            // area stays visible around it (also on the mustard area).
+            if reason {
+                RoundedRectangle(cornerRadius: cellSize * 0.16)
+                    .fill(PibblesStyle.mustard.opacity(0.75))
+                    .frame(width: cellSize * 0.74, height: cellSize * 0.74)
+            }
+            // The squares a hint changed: a mustard ring on a light tile.
+            if hinted {
+                RoundedRectangle(cornerRadius: cellSize * 0.16)
+                    .fill(PibblesStyle.cell.opacity(reason ? 0.0 : 0.7))
+                    .frame(width: cellSize * 0.74, height: cellSize * 0.74)
+                    .overlay(RoundedRectangle(cornerRadius: cellSize * 0.16).stroke(PibblesStyle.ink, lineWidth: 5.0))
+                    .overlay(RoundedRectangle(cornerRadius: cellSize * 0.16).stroke(PibblesStyle.mustard, lineWidth: 3.0))
+            }
             VStack(spacing: 0.0) {
                 Rectangle().fill(top ? PibblesStyle.ink : PibblesStyle.muted.opacity(0.45)).frame(height: top ? thick : thin)
                 Spacer()
@@ -141,6 +168,9 @@ struct StarsBoardView: View {
         if cell < 0 || (cell == startCell && !dragged) { return }
         if !dragged {
             dragged = true
+            beforeDrag = stars
+            step = nil
+            lastTapCell = -1
             mark(startCell)
             lastDragCell = startCell
         }
@@ -176,18 +206,24 @@ struct StarsBoardView: View {
             startCell = -1
             dragged = false
         }
-        if dragged { persist() }
+        if dragged {
+            if beforeDrag.count == stars.count && beforeDrag != stars { remember(beforeDrag) }
+            persist()
+        }
         if reported || dragged { return }
         let cell = cellAt(x: x, y: y)
         if cell < 0 || cell != startCell { return }
         let now = Date().timeIntervalSince1970
         var copy = stars
+        step = nil
         if cell == lastTapCell && now - lastTapTime < 0.35 {
-            // Double tap: a star, or away with the star it already was.
+            // Double tap: a star, or away with the star it already was. The board before
+            // the first tap is already in `history`, so one step back undoes both taps.
             copy[cell] = valueBeforeTap == 2 ? 0 : 2
             lastTapCell = -1
         } else {
             // Single tap: mark or unmark; a star goes away.
+            remember(stars)
             valueBeforeTap = copy[cell]
             copy[cell] = copy[cell] == 0 ? 1 : 0
             lastTapCell = cell
@@ -197,29 +233,39 @@ struct StarsBoardView: View {
         check()
     }
 
-    /// Places one star from the solution that is not on the board yet.
+    /// The next move that can be reasoned out, put on the board, with the reason under it.
     func hint() {
         if reported { return }
-        let n = puzzle.size
-        var row = 0
-        while row < n {
-            let index = row * n + puzzle.solution[row]
-            if stars[index] != 2 {
-                var copy = stars
-                // Clear wrong stars in this row first.
-                var col = 0
-                while col < n {
-                    if copy[row * n + col] == 2 { copy[row * n + col] = 0 }
-                    col += 1
-                }
-                copy[index] = 2
-                stars = copy
-                hints += 1
-                check()
-                return
-            }
-            row += 1
+        guard let found = StarsReasoner.next(puzzle, stars: stars) else { return }
+        remember(stars)
+        var copy = stars
+        var k = 0
+        while k < found.cells.count {
+            copy[found.cells[k]] = found.values[k]
+            k += 1
         }
+        stars = copy
+        step = found
+        lastTapCell = -1
+        hints += 1
+        check()
+    }
+
+    func remember(_ board: [Int]) {
+        var copy = history
+        copy.append(board)
+        if copy.count > 200 { copy.removeFirst() }
+        history = copy
+    }
+
+    func undo() {
+        if reported || history.isEmpty { return }
+        var copy = history
+        stars = copy.removeLast()
+        history = copy
+        step = nil
+        lastTapCell = -1
+        persist()
     }
 
     func persist() {

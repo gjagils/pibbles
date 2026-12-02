@@ -10,7 +10,10 @@ struct SavedGame {
     var lists = [[Int]]()
 
     static func key(kind: PuzzleKind, day: Int) -> String {
-        return "game-" + kind.rawValue + "-\(day)"
+        // Edition 2 changed the puzzles from 26 November 2026: a game saved on that day with
+        // the old puzzle must not be laid over the new one.
+        let edition = PuzzleEdition.of(day: day)
+        return "game-" + kind.rawValue + "-\(day)" + (edition > 1 ? "-e\(edition)" : "")
     }
 
     static func load(kind: PuzzleKind, day: Int) -> SavedGame {

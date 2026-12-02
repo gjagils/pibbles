@@ -35,7 +35,6 @@ if arguments.count > 1 {
 var days = [DayPack]()
 for offset in 0..<7 {
     let day = start + offset
-    let weekday = PuzzleCalendar.weekday(day: day)
     let key = PuzzleCalendar.dateKey(day: day)
     guard let blocks = Daily.blocks(day: day) else { fail("No Blocks puzzle for \(key)") }
     days.append(DayPack(
@@ -44,9 +43,9 @@ for offset in 0..<7 {
         logic: Daily.logic(day: day),
         patterns: Daily.patterns(day: day),
         numbers: Daily.numbers(day: day),
-        stars: StarsGenerator.generate(weekday: weekday, seed: PuzzleKind.stars.seed(dateKey: key)),
-        links: LinksGenerator.generate(weekday: weekday, seed: PuzzleKind.links.seed(dateKey: key)),
-        sums: SumsGenerator.generate(weekday: weekday, seed: PuzzleKind.sums.seed(dateKey: key))))
+        stars: Daily.stars(day: day),
+        links: Daily.links(day: day),
+        sums: Daily.sums(day: day)))
     FileHandle.standardError.write("\(key) done\n".data(using: .utf8)!)
 }
 

@@ -13,6 +13,9 @@ regels van de eerste puzzel (Randsom, werknaam), weekritme, reeks en jokers, opz
   voor een niveau en seed dezelfde puzzel geven. `PuzzleGeneratorTests` bewaakt dat met
   waarden uit het prototype. Wie de generator, de vormenlijst of de volgorde daarvan
   wijzigt, verandert alle puzzels en moet die waarden opnieuw uit het prototype halen.
+- Editie 2 (vanaf 26 november 2026, `PuzzleEdition`): elke puzzel is stap voor stap op te
+  lossen met de redeneerder van zijn soort (`…Reasoner`), die ook de hint met uitleg geeft.
+  Dagen daarvoor houden editie 1. Het prototype volgt alleen editie 1. Zie `docs/puzzels.md`.
 - Zustersapps: Hoeveelishet (`~/Github/hoeveelishet`) en SquashAnalyzer. Opzet (Skip,
   Cloudflare Worker) komt daar vandaan. Domein: pibbles.app (Cloudflare).
 
@@ -62,8 +65,11 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 
 ## Winkels
 
-Verhoog bij elke upload `versionCode` (`Android/app/build.gradle.kts`) en
-`CURRENT_PROJECT_VERSION` (`iOS/project.yml`). De AAB is ruim 20 MB (Skip zonder R8): de
+Drie lagen, alleen deze termen: **Productie** (stores), **Test** (TestFlight, Play-tests),
+**Lokaal** (eigen telefoon); regels en commando's in [docs/versies.md](docs/versies.md).
+Verander versie en build nooit met de hand: `scripts/version.py upload` vlak voor een
+upload naar Test, `scripts/version.py internal --new` voor een build op de eigen telefoon,
+`scripts/version.py show` voor de stand. De AAB is ruim 20 MB (Skip zonder R8): de
 browser-tool uploadt tot 10 MB, dus de eigenaar kiest het bestand zelf in de Play Console.
 
 ## Website testen

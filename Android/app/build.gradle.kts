@@ -11,6 +11,14 @@ val uploadStorePassword = providers.gradleProperty("PIBBLES_UPLOAD_STORE_PASSWOR
 val uploadKeyPassword = providers.gradleProperty("PIBBLES_UPLOAD_KEY_PASSWORD").orNull
 val hasUploadKey = uploadStoreFile.exists() && uploadStorePassword != null && uploadKeyPassword != null
 
+// Version and build: edited by scripts/version.py (docs/versies.md), not by hand.
+// appCode = 1.000.000 * major + 10.000 * minor + 100 * build; a local build on a
+// phone adds -PappInternal=N (0.2 build 2.1) and so counts up from the last upload.
+val appVersion = "0.1"
+val appBuild = 4
+val appCode = 10400
+val appInternal = (findProperty("appInternal") as String?)?.toInt() ?: 0
+
 android {
     namespace = "app.pibbles.android"
     compileSdk = 37
@@ -19,8 +27,10 @@ android {
         applicationId = "app.pibbles"
         minSdk = 28
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.1"
+        // versionCode must go up with every upload to Google Play; versionName is what
+        // the store shows ("0.2"), a local build says which one it is ("0.2 (2.1)")
+        versionCode = appCode + appInternal
+        versionName = if (appInternal == 0) appVersion else "$appVersion ($appBuild.$appInternal)"
     }
 
     signingConfigs {

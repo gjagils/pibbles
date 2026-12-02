@@ -49,6 +49,49 @@ public enum LinksGenerator {
         return fallback(size: size)
     }
 
+    /// Edition 2 (`PuzzleEdition`): the same covers, but a puzzle is only taken when
+    /// `LinksReasoner` solves it from the bare dots within the weekday's limits, so it can be
+    /// reasoned out square by square. Monday and Tuesday: level 1 only. Wednesday to Friday:
+    /// at most one, two and three steps of level 2. Weekend: level 2, with at least one step
+    /// (Saturday) or two (Sunday) and at most four or six. Never level 3. More colours than
+    /// edition 1 (shorter lines); at most eight, the number of line colours on screen.
+    /// Every step of the reasoner is forced, which proves the one solution; `LinksSolver`
+    /// confirms it once for the puzzle that is taken.
+    static let logicalMinColours: [Int] = [5, 4, 6, 6, 5, 7, 6,
+        5, 5, 6, 6, 6, 7, 7]
+    static let logicalMaxColours: [Int] = [6, 5, 8, 7, 7, 8, 8,
+        6, 6, 8, 7, 7, 8, 8]
+    static let logicalLevels: [Int] = [1, 1, 2, 2, 2, 2, 2,
+        1, 1, 2, 2, 2, 2, 2]
+    static let logicalMinHard: [Int] = [0, 0, 0, 0, 0, 1, 2,
+        0, 0, 0, 0, 0, 0, 1]
+    static let logicalMaxHard: [Int] = [0, 0, 1, 2, 3, 4, 6,
+        0, 0, 1, 1, 2, 2, 3]
+
+    public static func generate(weekday: Int, seed: String, edition: Int) -> LinksPuzzle {
+        if edition < 2 { return generate(weekday: weekday, seed: seed) }
+        let day = weekday < 0 ? 0 : (weekday > 6 ? 6 : weekday)
+        let size = sizes[day]
+        let setting = day + (edition >= 3 ? 7 : 0)
+        let random = SeededRandom(seed: StringHash.fnv1a("links2|\(day)|\(seed)"))
+        let cells = size * size
+        let average = cells / logicalMinColours[setting]
+        var attempt = 0
+        while attempt < maxAttempts {
+            attempt += 1
+            guard let paths = cover(size: size, average: average, random: random) else { continue }
+            if paths.count < logicalMinColours[setting] || paths.count > logicalMaxColours[setting] { continue }
+            let puzzle = puzzleFrom(size: size, paths: paths)
+            let solved = LinksReasoner.solve(size: size, ends: puzzle.ends, maxLevel: logicalLevels[setting],
+                                             maxHard: logicalMaxHard[setting])
+            if solved.isEmpty || solved[2] < logicalMinHard[setting] { continue }
+            if LinksSolver.countSolutions(size: size, ends: puzzle.ends, limit: 2) == 1 {
+                return puzzle
+            }
+        }
+        return fallback(size: size)
+    }
+
     /// One straight path per row.
     static func fallback(size: Int) -> LinksPuzzle {
         var paths = [[Int]]()

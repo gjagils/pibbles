@@ -41,6 +41,10 @@ struct NumbersBoardView: View {
     @State var selected = -1
     @State var hints = 0
     @State var reported = false
+    /// Boards before each move, newest last: one step back pops the last one.
+    @State var history = [[Int]]()
+    /// The last hint, while its reason is on screen.
+    @State var step: HintStep? = nil
 
     init(puzzle: NumbersPuzzle, width: Double, height: Double, model: PlayModel, onSolved: @escaping (Int, String) -> Void) {
         self.puzzle = puzzle
@@ -62,7 +66,7 @@ struct NumbersBoardView: View {
     var cellSize: Double {
         let n = Double(puzzle.size)
         let fromWidth = (width - (n - 1.0) * gap) / n
-        let fromHeight = (height - 134.0 - (n - 1.0) * gap) / n
+        let fromHeight = (height - 150.0 - (n - 1.0) * gap) / n
         return max(20.0, min(fromWidth, fromHeight))
     }
 
@@ -116,22 +120,28 @@ struct NumbersBoardView: View {
             }
             .frame(width: width)
             NumberPad(size: n) { value in enter(value) }
-            BoardControls(hints: hints, onHint: { hint() }, onClear: {
+            BoardControls(hints: hints, canUndo: !history.isEmpty && !reported, step: step, onHint: { hint() }, onUndo: { undo() }, onClear: {
+                if reported || values == puzzle.givens { return }
+                remember()
                 values = puzzle.givens
                 selected = -1
+                step = nil
                 persist()
-            })
+            }, onDismiss: { step = nil })
         }
     }
 
     func square(_ index: Int, bad: Bool) -> some View {
         let given = puzzle.givens[index] > 0
         let value = values[index]
+        let hinted = step?.cells.contains(index) ?? false
+        let reason = step?.because.contains(index) ?? false
+        let ring = hinted || selected == index
         return ZStack {
             RoundedRectangle(cornerRadius: cellSize * 0.2)
-                .fill(given ? PibblesStyle.sand : PibblesStyle.cell)
+                .fill(reason ? PibblesStyle.mustard.opacity(0.28) : (given ? PibblesStyle.sand : PibblesStyle.cell))
                 .overlay(RoundedRectangle(cornerRadius: cellSize * 0.2)
-                    .stroke(selected == index ? PibblesStyle.purple : PibblesStyle.line, lineWidth: selected == index ? 3.0 : 1.0))
+                    .stroke(hinted ? PibblesStyle.mustard : (selected == index ? PibblesStyle.purple : PibblesStyle.line), lineWidth: ring ? 3.0 : 1.0))
             if value > 0 {
                 Text("\(value)")
                     .font(PibblesStyle.title(cellSize * 0.48))
@@ -147,20 +157,50 @@ struct NumbersBoardView: View {
 
     func enter(_ value: Int) {
         if selected < 0 || reported { return }
+        if values[selected] == value {
+            step = nil
+            return
+        }
+        remember()
+        step = nil
         var copy = values
         copy[selected] = value
         values = copy
         check()
     }
 
+    /// The next move that can be reasoned out, filled in, with the reason under the board.
     func hint() {
         if reported { return }
-        guard let index = CellHint.next(values: values, solution: puzzle.solution, givens: puzzle.givens, empty: 0) else { return }
+        guard let found = NumbersReasoner.next(puzzle, values: values) else { return }
+        remember()
         var copy = values
-        copy[index] = puzzle.solution[index]
+        var k = 0
+        while k < found.cells.count {
+            copy[found.cells[k]] = found.values[k]
+            k += 1
+        }
         values = copy
+        step = found
+        selected = -1
         hints += 1
         check()
+    }
+
+    func remember() {
+        var copy = history
+        copy.append(values)
+        if copy.count > 200 { copy.removeFirst() }
+        history = copy
+    }
+
+    func undo() {
+        if reported || history.isEmpty { return }
+        var copy = history
+        values = copy.removeLast()
+        history = copy
+        step = nil
+        persist()
     }
 
     func persist() {

@@ -42,6 +42,102 @@ public enum NumbersGenerator {
                      random: random, lastAttempt: true) ?? fallback(size: size)
     }
 
+    /// Edition 2 (from 27 November 2026): only puzzles that `NumbersReasoner` solves step by
+    /// step, with steps up to the weekday's level and at most `logicalHard` steps above
+    /// level 1.
+    ///
+    /// 1. A random Latin square.
+    /// 2. Every sign, and `logicalGivens` givens on random squares; more givens are added
+    ///    (in the same random order) until the reasoner solves it within the limits. That
+    ///    always ends: a full board needs no steps.
+    /// 3. Givens are taken away again, the last one placed first, while the reasoner still
+    ///    solves it within the limits (a Signs puzzle should lean on its signs); the last
+    ///    `logicalSpareGivens` are not tried. Then signs are taken away in random order in
+    ///    the same way; the last `logicalSpare` signs of that order are not tried. So the
+    ///    easier days keep more than they strictly need.
+    /// Solvable by the reasoner means exactly one solution: every step is forced.
+    static let logicalLevels: [Int] = [1, 1, 2, 2, 2, 2, 2,
+        1, 1, 2, 2, 2, 2, 2]
+    static let logicalHard: [Int] = [0, 0, 1, 2, 3, 6, 12,
+        0, 0, 1, 1, 2, 3, 4]
+    static let logicalGivens: [Int] = [4, 3, 4, 3, 2, 3, 2,
+        5, 4, 3, 4, 3, 3, 2]
+    static let logicalSpare: [Int] = [6, 4, 4, 3, 1, 2, 0,
+        8, 6, 4, 4, 3, 2, 1]
+    static let logicalSpareGivens: [Int] = [3, 2, 2, 1, 0, 1, 0,
+        4, 3, 2, 2, 1, 1, 1]
+
+    /// Edition 3: the board grows once.
+    public static let gentleSizes: [Int] = [4, 4, 4, 5, 5, 5, 5]
+
+    public static func generate(weekday: Int, seed: String, edition: Int) -> NumbersPuzzle {
+        if edition < 2 { return generate(weekday: weekday, seed: seed) }
+        let day = ((weekday % 7) + 7) % 7
+        let setting = day + (edition >= 3 ? 7 : 0)
+        let size = edition >= 3 ? gentleSizes[day] : sizes[day]
+        let cells = size * size
+        let maxLevel = logicalLevels[setting]
+        let maxHard = logicalHard[setting]
+        let random = SeededRandom(seed: StringHash.fnv1a("numbers2|\(day)|\(seed)"))
+        let solution = latinSquare(size: size, random: random)
+
+        var all = [NumbersRelation]()
+        var cell = 0
+        while cell < cells {
+            if cell % size + 1 < size { all.append(oriented(cell, cell + 1, solution)) }
+            if cell / size + 1 < size { all.append(oriented(cell, cell + size, solution)) }
+            cell += 1
+        }
+        let order = shuffled(range(cells), random)
+        let signOrder = shuffled(range(all.count), random)
+
+        var givens = Array(repeating: 0, count: cells)
+        var placed = 0
+        while placed < cells {
+            if placed >= logicalGivens[setting] && reasoned(size, givens, all, maxLevel, maxHard) { break }
+            givens[order[placed]] = solution[order[placed]]
+            placed += 1
+        }
+
+        var step = placed - 1 - logicalSpareGivens[setting]
+        while step >= 0 {
+            let index = order[step]
+            givens[index] = 0
+            if !reasoned(size, givens, all, maxLevel, maxHard) { givens[index] = solution[index] }
+            step -= 1
+        }
+        var keep = Array(repeating: true, count: all.count)
+        var kept = all
+        let tries = max(0, all.count - logicalSpare[setting])
+        step = 0
+        while step < tries {
+            keep[signOrder[step]] = false
+            let without = chosen(all, keep)
+            if reasoned(size, givens, without, maxLevel, maxHard) {
+                kept = without
+            } else {
+                keep[signOrder[step]] = true
+            }
+            step += 1
+        }
+        return NumbersPuzzle(size: size, givens: givens, relations: sortedRelations(kept), solution: solution)
+    }
+
+    private static func reasoned(_ size: Int, _ givens: [Int], _ relations: [NumbersRelation], _ maxLevel: Int, _ maxHard: Int) -> Bool {
+        guard let grade = NumbersReasoner.grade(size: size, givens: givens, relations: relations, maxLevel: maxLevel) else { return false }
+        return grade.hardSteps <= maxHard
+    }
+
+    private static func chosen(_ list: [NumbersRelation], _ keep: [Bool]) -> [NumbersRelation] {
+        var result = [NumbersRelation]()
+        var k = 0
+        while k < list.count {
+            if keep[k] { result.append(list[k]) }
+            k += 1
+        }
+        return result
+    }
+
     /// Never used (the last attempt always builds a puzzle); keeps `generate` total: a
     /// cyclic square with every cell given but one row, and every sign of that row.
     private static func fallback(size: Int) -> NumbersPuzzle {

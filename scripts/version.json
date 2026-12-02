@@ -1,0 +1,5 @@
+{
+  "ios": ["iOS/project.yml", "iOS/Pibbles.xcodeproj/project.pbxproj"],
+  "gradle": "Android/app/build.gradle.kts",
+  "prefix": "app"
+}
