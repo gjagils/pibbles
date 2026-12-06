@@ -4,7 +4,17 @@ import PibblesCore
 /// Number buttons under Signs and Sums.
 struct NumberPad: View {
     let size: Int
+    /// Room for the row: the buttons get narrower when they do not fit at 44.
+    var width: Double = 460.0
+    /// nil: no notes button. Else whether the numbers now go in as notes.
+    var noting: Bool? = nil
+    var onNotes: () -> Void = {}
     let onNumber: (Int) -> Void
+
+    var buttonWidth: Double {
+        let count = Double(size + 1 + (noting == nil ? 0 : 1))
+        return max(28.0, min(44.0, (width - 8.0 * (count - 1.0)) / count))
+    }
 
     var body: some View {
         HStack(spacing: 8.0) {
@@ -12,6 +22,18 @@ struct NumberPad: View {
                 padButton("\(value)") { onNumber(value) }
             }
             padButton("⌫") { onNumber(0) }
+            if let noting {
+                Button(action: onNotes) {
+                    PencilMark()
+                        .stroke(noting ? Color.white : PibblesStyle.ink, style: StrokeStyle(lineWidth: 2.0, lineCap: .round, lineJoin: .round))
+                        .frame(width: 20.0, height: 20.0)
+                        .frame(width: buttonWidth, height: 48.0)
+                        .background(noting ? PibblesStyle.purple : PibblesStyle.surface)
+                        .clipShape(RoundedRectangle(cornerRadius: 12.0))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(T.s("Notes", "Notities"))
+            }
         }
     }
 
@@ -20,7 +42,7 @@ struct NumberPad: View {
             Text(title)
                 .font(PibblesStyle.title(20.0))
                 .foregroundStyle(PibblesStyle.ink)
-                .frame(width: 44.0, height: 48.0)
+                .frame(width: buttonWidth, height: 48.0)
                 .background(PibblesStyle.surface)
                 .clipShape(RoundedRectangle(cornerRadius: 12.0))
         }
@@ -28,7 +50,26 @@ struct NumberPad: View {
     }
 }
 
+/// A drawn pencil, for the notes button.
+struct PencilMark: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let w = rect.width
+        let h = rect.height
+        path.move(to: CGPoint(x: rect.minX + w * 0.68, y: rect.minY + h * 0.12))
+        path.addLine(to: CGPoint(x: rect.minX + w * 0.88, y: rect.minY + h * 0.32))
+        path.addLine(to: CGPoint(x: rect.minX + w * 0.32, y: rect.minY + h * 0.88))
+        path.addLine(to: CGPoint(x: rect.minX + w * 0.08, y: rect.minY + h * 0.92))
+        path.addLine(to: CGPoint(x: rect.minX + w * 0.12, y: rect.minY + h * 0.68))
+        path.addLine(to: CGPoint(x: rect.minX + w * 0.68, y: rect.minY + h * 0.12))
+        path.move(to: CGPoint(x: rect.minX + w * 0.56, y: rect.minY + h * 0.24))
+        path.addLine(to: CGPoint(x: rect.minX + w * 0.76, y: rect.minY + h * 0.44))
+        return path
+    }
+}
+
 /// Signs: a Latin square with < and > between some squares. Tap a square, then a number.
+/// With the pencil on, numbers go in as small notes instead.
 struct NumbersBoardView: View {
     let puzzle: NumbersPuzzle
     let width: Double
@@ -38,10 +79,15 @@ struct NumbersBoardView: View {
     let model: PlayModel
     let onSolved: (Int, String) -> Void
     @State var values: [Int]
+    /// Pencil notes per square (`NumbersNotes`), kept with the saved game.
+    @State var notes: [Int]
+    /// The pencil is on: a number toggles a note in the selected square.
+    @State var noting = false
     @State var selected = -1
     @State var hints = 0
     @State var reported = false
-    /// Boards before each move, newest last: one step back pops the last one.
+    /// Boards before each move (the numbers, then the notes), newest last: one step back
+    /// pops the last one.
     @State var history = [[Int]]()
     /// The last hint, while its reason is on screen.
     @State var step: HintStep? = nil
@@ -58,6 +104,11 @@ struct NumbersBoardView: View {
             self._hints = State(initialValue: saved.hints)
         } else {
             self._values = State(initialValue: puzzle.givens)
+        }
+        if saved.values.count == puzzle.givens.count && saved.lists.count == 1 && saved.lists[0].count == puzzle.givens.count {
+            self._notes = State(initialValue: saved.lists[0])
+        } else {
+            self._notes = State(initialValue: NumbersNotes.empty(size: puzzle.size))
         }
     }
 
@@ -119,11 +170,12 @@ struct NumbersBoardView: View {
                 }
             }
             .frame(width: width)
-            NumberPad(size: n) { value in enter(value) }
+            NumberPad(size: n, width: width, noting: noting, onNotes: { noting = !noting }, onNumber: { value in enter(value) })
             BoardControls(hints: hints, canUndo: !history.isEmpty && !reported, step: step, onHint: { hint() }, onUndo: { undo() }, onClear: {
-                if reported || values == puzzle.givens { return }
+                if reported || (values == puzzle.givens && NumbersNotes.isEmpty(notes)) { return }
                 remember()
                 values = puzzle.givens
+                notes = NumbersNotes.empty(size: puzzle.size)
                 selected = -1
                 step = nil
                 persist()
@@ -146,6 +198,8 @@ struct NumbersBoardView: View {
                 Text("\(value)")
                     .font(PibblesStyle.title(cellSize * 0.48))
                     .foregroundStyle(bad ? PibblesStyle.bad : (given ? PibblesStyle.ink : PibblesStyle.purple))
+            } else if notes[index] != 0 {
+                noteGrid(index)
             }
         }
         .frame(width: cellSize, height: cellSize)
@@ -155,8 +209,46 @@ struct NumbersBoardView: View {
         }
     }
 
+    /// The notes of an empty square: small numbers, each on its own spot.
+    func noteGrid(_ index: Int) -> some View {
+        let columns = puzzle.size <= 4 ? 2 : 3
+        let rows = (puzzle.size + columns - 1) / columns
+        let slot = cellSize * 0.84 / Double(max(columns, rows))
+        return VStack(spacing: 0.0) {
+            ForEach(0..<rows, id: \.self) { row in
+                HStack(spacing: 0.0) {
+                    ForEach(0..<columns, id: \.self) { col in
+                        Text(noteText(index, row * columns + col + 1))
+                            .font(PibblesStyle.text(slot * 0.8, .semibold))
+                            .foregroundStyle(PibblesStyle.muted)
+                            .frame(width: slot, height: slot)
+                    }
+                }
+            }
+        }
+    }
+
+    func noteText(_ index: Int, _ value: Int) -> String {
+        if value <= puzzle.size && NumbersNotes.has(notes, cell: index, value: value) { return "\(value)" }
+        return " "
+    }
+
     func enter(_ value: Int) {
         if selected < 0 || reported { return }
+        if noting {
+            // Notes only go in an empty square; ⌫ takes all its notes away.
+            if values[selected] != 0 { return }
+            if value == 0 && notes[selected] == 0 { return }
+            remember()
+            step = nil
+            if value == 0 {
+                notes = NumbersNotes.cleared(notes, cell: selected)
+            } else {
+                notes = NumbersNotes.toggled(notes, cell: selected, value: value)
+            }
+            persist()
+            return
+        }
         if values[selected] == value {
             step = nil
             return
@@ -166,6 +258,7 @@ struct NumbersBoardView: View {
         var copy = values
         copy[selected] = value
         values = copy
+        notes = NumbersNotes.afterEntering(notes, size: puzzle.size, cell: selected, value: value)
         check()
     }
 
@@ -178,6 +271,7 @@ struct NumbersBoardView: View {
         var k = 0
         while k < found.cells.count {
             copy[found.cells[k]] = found.values[k]
+            notes = NumbersNotes.afterEntering(notes, size: puzzle.size, cell: found.cells[k], value: found.values[k])
             k += 1
         }
         values = copy
@@ -188,8 +282,10 @@ struct NumbersBoardView: View {
     }
 
     func remember() {
+        var board = values
+        for note in notes { board.append(note) }
         var copy = history
-        copy.append(values)
+        copy.append(board)
         if copy.count > 200 { copy.removeFirst() }
         history = copy
     }
@@ -197,14 +293,27 @@ struct NumbersBoardView: View {
     func undo() {
         if reported || history.isEmpty { return }
         var copy = history
-        values = copy.removeLast()
+        let board = copy.removeLast()
+        let count = puzzle.givens.count
+        if board.count == count * 2 {
+            var oldValues = [Int]()
+            var oldNotes = [Int]()
+            var k = 0
+            while k < count {
+                oldValues.append(board[k])
+                oldNotes.append(board[count + k])
+                k += 1
+            }
+            values = oldValues
+            notes = oldNotes
+        }
         history = copy
         step = nil
         persist()
     }
 
     func persist() {
-        model.save(hints: hints, values: values, lists: [[Int]]())
+        model.save(hints: hints, values: values, lists: [notes])
     }
 
     func check() {

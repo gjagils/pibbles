@@ -12,6 +12,8 @@ struct SolvedView: View {
     /// False when this puzzle was solved before today: the first result stays.
     let firstSolve: Bool
     let onClose: () -> Void
+    /// "Next": play another of today's puzzles in this screen.
+    let onNext: (PuzzleKind) -> Void
     @State var store = GameStore.shared
     @State var drawn = false
     @State var rowsShown = false
@@ -243,7 +245,9 @@ struct SolvedView: View {
                 .buttonStyle(.plain)
             }
             if let next = nextKind {
-                NavigationLink(destination: PlayView(kind: next, day: store.today)) {
+                // Not a link: the next puzzle takes this screen's place, so back goes to where
+                // the first puzzle was opened from (home), not through the solved puzzles.
+                Button(action: { onNext(next) }) {
                     Text(T.s("Next: ", "Volgende: ") + KindInfo.name(next))
                         .font(PibblesStyle.text(14.0, .semibold))
                         .foregroundStyle(Color.white)

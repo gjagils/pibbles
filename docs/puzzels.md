@@ -88,6 +88,12 @@ buurvakken staat een teken: `{"lo":3,"hi":4}` betekent waarde(vak 3) < waarde(va
 Niveaus: 4, 4, 5, 5, 5, 6, 6. JSON:
 `{"size":4,"givens":[0,2,0,...],"relations":[{"lo":3,"hi":4}],"solution":[...]}` (`0` = leeg).
 
+Notities: met het potlood naast de cijfers aan gaan getallen als kleine notities in een
+leeg vak (`NumbersNotes`, per vak een som van 2^(getal − 1)). Een ingevuld getal haalt de
+notities van dat vak weg en dat getal uit de notities van zijn rij en kolom. Notities tellen
+niet mee voor de oplossing, gaan mee met "Stap terug" en "Opnieuw" en worden met het
+onderbroken spel bewaard (`SavedGame.lists`).
+
 ## Stars
 
 Zet in elke rij, elke kolom en elk gebied precies één ster; sterren raken elkaar nergens,

@@ -59,7 +59,7 @@ struct SumsBoardView: View {
             .frame(width: cellSize * Double(n))
             .background(PibblesStyle.cell)
             .overlay(Rectangle().stroke(PibblesStyle.ink, lineWidth: 2.5))
-            NumberPad(size: n) { value in enter(value) }
+            NumberPad(size: n, onNumber: { value in enter(value) })
             BoardControls(hints: hints, canUndo: !history.isEmpty && !reported, step: step, onHint: { hint() }, onUndo: { undo() }, onClear: {
                 var empty = [Int]()
                 for _ in 0..<(n * n) { empty.append(0) }

@@ -143,7 +143,8 @@ public enum KindInfo {
         case PuzzleKind.numbers:
             return [T.s("Fill every square with a number from 1 up to the size of the board.", "Vul elk vak met een getal van 1 tot de grootte van het veld."),
                     T.s("Each number appears once in every row and column.", "Elk getal staat één keer in elke rij en kolom."),
-                    T.s("A sign between two squares points at the smaller number.", "Een teken tussen twee vakken wijst naar het kleinste getal.")]
+                    T.s("A sign between two squares points at the smaller number.", "Een teken tussen twee vakken wijst naar het kleinste getal."),
+                    T.s("Tap the pencil to jot small notes in a square: the numbers you still think possible.", "Tik het potlood om kleine notities in een vak te zetten: de getallen die je nog mogelijk vindt.")]
         case PuzzleKind.stars:
             return [T.s("Place one star in every row, every column and every coloured area.", "Zet één ster in elke rij, elke kolom en elk gekleurd gebied."),
                     T.s("Stars never touch, not even diagonally.", "Sterren raken elkaar nooit, ook niet schuin."),

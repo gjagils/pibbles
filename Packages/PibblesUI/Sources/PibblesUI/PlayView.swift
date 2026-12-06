@@ -126,9 +126,10 @@ final class PlayModel {
 /// Plays one puzzle of one day: clock, board, hints and the result. The first solve of a
 /// day is final (ProgressBook); playing it again afterwards does not change the result.
 struct PlayView: View {
-    /// The puzzle this screen was opened for. The model keeps it fixed: SwiftUI may hand
-    /// this view a new `kind` when the link that opened it changes (the home card moves on
-    /// to the next puzzle after a solve), so everything below reads `model.kind`.
+    /// The puzzle this screen was opened for. The model keeps the one being played: SwiftUI
+    /// may hand this view a new `kind` when the link that opened it changes (the home card
+    /// moves on to the next puzzle after a solve), and "Next" swaps the model for the next
+    /// puzzle, so everything below reads `model.kind`.
     let kind: PuzzleKind
     let day: Int
     @State var store = GameStore.shared
@@ -160,7 +161,7 @@ struct PlayView: View {
                         board(loaded, width: width, height: boardHeight)
                         if let result = finishedMilliseconds {
                             if showSolved {
-                                SolvedView(kind: model.kind, day: model.day, milliseconds: result, hints: finishedHints, firstSolve: firstSolve, onClose: { showSolved = false })
+                                SolvedView(kind: model.kind, day: model.day, milliseconds: result, hints: finishedHints, firstSolve: firstSolve, onClose: { showSolved = false }, onNext: { next in play(next) })
                             } else {
                                 solvedBar(milliseconds: result)
                             }
@@ -181,16 +182,7 @@ struct PlayView: View {
         }
         .pibblesScreen()
         .navigationTitle(KindInfo.name(model.kind))
-        .onAppear {
-            // The rules show the very first time a kind of puzzle is opened, and the clock
-            // waits for them. Decided here, not in init: SwiftUI builds this view early (as
-            // the destination of a link), long before it opens.
-            let firstTime = !UserDefaults.standard.bool(forKey: "rulesSeen-" + model.kind.rawValue)
-            model.rulesOpen = firstTime
-            showRules = firstTime
-            model.start()
-            model.resume()
-        }
+        .onAppear { begin() }
         .onDisappear { model.pause() }
         // The app goes to the background: the clock pauses, and continues on return.
         .onChange(of: scenePhase) {
@@ -213,6 +205,30 @@ struct PlayView: View {
         .sheet(isPresented: $showRules) {
             rulesSheet
         }
+    }
+
+    /// The rules show the very first time a kind of puzzle is opened, and the clock waits
+    /// for them. Decided when the screen appears, not in init: SwiftUI builds this view
+    /// early (as the destination of a link), long before it opens.
+    func begin() {
+        let firstTime = !UserDefaults.standard.bool(forKey: "rulesSeen-" + model.kind.rawValue)
+        model.rulesOpen = firstTime
+        showRules = firstTime
+        model.start()
+        model.resume()
+    }
+
+    /// "Next" on the solved screen: today's next puzzle takes the place of the solved one
+    /// in this same screen. Nothing is pushed, so back leads to where the first puzzle was
+    /// opened from (home) and not through the puzzles solved on the way.
+    func play(_ next: PuzzleKind) {
+        model.pause()
+        finishedMilliseconds = nil
+        finishedHints = 0
+        firstSolve = false
+        showSolved = true
+        model = PlayModel(kind: next, day: store.today)
+        begin()
     }
 
     var header: some View {
