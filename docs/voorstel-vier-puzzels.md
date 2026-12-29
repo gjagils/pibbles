@@ -1,8 +1,9 @@
 # Voorstel: terug naar vier puzzels
 
-Status: **voorstel, met een eerste stap in code op de branch `claude/vier-puzzels`** (29 december 2026,
-cloudsessie zonder Swift, Xcode of emulator: niets is gecompileerd of getest). Blocks naar het archief is
-een besluit van Gerd-Jan; welke twee er nog af gaan is een voorstel.
+Status: **besloten op 29 december 2026: Links, Stars, Pixels en Duo** (beslissing 28). Blocks, Signs en
+Sums staan in het archief; dat is op de Mac gecompileerd en getest (zie "Wat er op de branch staat").
+De richttijden en editie 4 hieronder zijn nog een voorstel. De tekst tot en met "Niet alleen de puzzels"
+is het voorstel zoals het in een cloudsessie is geschreven.
 
 ## Aanleiding
 
@@ -92,35 +93,62 @@ vier kramen met zeven puzzels. Vragen voor de testers:
   een ster in Stars), of omdat het te lang duurde?
 - Welke puzzels deden ze uit zichzelf nog eens?
 
+## Antwoord van de testers
+
+Gerd-Jan, 29 december: de testers haakten af omdat het **te moeilijk** was (niet de regels of de
+bediening). Zelf merkt hij dat Duo anders aanvoelt dan de vergelijkbare puzzel van LinkedIn: die voelt
+natuurlijker. Zie "Duo: bediening" hieronder.
+
 ## Wat er op de branch staat
 
-Blocks is gearchiveerd, zonder code te verwijderen:
+Blocks, Signs en Sums zijn gearchiveerd, zonder code te verwijderen:
 
-- `PuzzleKind.archived` (nu alleen Blocks) en `PuzzleKind.active` in `PuzzleCalendar.swift`. Een soort
-  terughalen is hem uit `archived` halen; Signs en Sums archiveren is ze erin zetten.
+- `PuzzleKind.archived` en `PuzzleKind.active` in `PuzzleCalendar.swift`. Actief zijn, in deze volgorde,
+  Duo, Pixels, Stars en Links. Een soort terughalen is hem uit `archived` halen.
 - Beginscherm, uitslag ("Volgende"), Ranglijst en Statistiek tonen alleen de actieve soorten
   (`HomeView`, `SolvedView`, `RankingStats`); een kraam zonder actieve puzzel verdwijnt
-  (`KindInfo.stalls`). De teller Vandaag telt de actieve soorten.
+  (`KindInfo.stalls`). Er blijven twee kramen over: Logic (Duo, Stars) en Patterns (Pixels, Links). De
+  teller Vandaag telt tot 4.
 - Generator, redeneerder, bord, tests, `Tools/PackBuilder` en de server blijven zoals ze zijn: het
-  weekpakket bevat nog alle zeven soorten en de server neemt nog uitslagen van Blocks aan, zodat een
-  oudere build blijft werken.
+  weekpakket bevat nog alle zeven soorten en de server neemt nog uitslagen van de gearchiveerde soorten
+  aan, zodat een oudere build blijft werken.
+- De reeks hangt niet aan het aantal soorten: een dag telt zodra één puzzel van die dag is opgelost
+  (`ProgressBook.add`).
 - Test `PuzzleKindTests`.
 
-Niet gecontroleerd: of het compileert (Swift en de Kotlin-vertaling via Skip), de tests, en hoe het
-beginscherm eruitziet met drie kramen. Bekend gevolg: eerdere uitslagen van Blocks staan niet meer in
-Statistiek en het archief van Blocks is in de app niet meer te openen; de gegevens zelf blijven bewaard.
+Gecontroleerd op de Mac (29 december): `swift test --package-path Packages/PibblesCore` (347 tests, Swift
+en de Kotlin-vertaling), de iOS-build, `./gradlew assembleDebug` voor Android, en in de iOS-simulator het
+beginscherm (0/4, twee kramen), Ranglijst en Statistiek met de vier soorten, en Duo in licht en donker.
+Niet gecontroleerd: de app is op Android alleen gebouwd, niet gestart; de uitslag met "Volgende" is niet
+geopend; niets staat op een echte telefoon.
 
-Controleren op de Mac:
+Bekend gevolg: eerdere uitslagen van Blocks, Signs en Sums staan niet meer in Statistiek en hun archief
+is in de app niet meer te openen; de gegevens zelf blijven bewaard. Teksten die nog "zeven puzzels"
+zeggen: `README.md`, `docs/winkelteksten.md` (ondertitel en beschrijving in de winkels) en
+`docs/beeldmateriaal.md`.
 
-```bash
-swift test --package-path Packages/PibblesCore
-(cd Android && ./gradlew assembleDebug)
-```
+## Duo: bediening
+
+De tikvolgorde is volgens speluitleg van anderen dezelfde als bij LinkedIn: leeg, eerste symbool, tweede
+symbool, leeg. LinkedIns spel zelf is hier niet bekeken, dus wat daar natuurlijker voelt is niet
+vastgesteld. Wat in Pibbles opviel in de simulator, en als beste gok is aangepast in `LogicBoardView`:
+
+- **Vaste vakken staan op een getinte tegel** (donkerder in het lichte thema, lichter in het donkere).
+  Ze verschilden alleen door een wit stipje van je eigen vakken; wie er een aantikte zag niets gebeuren.
+- **Een fout wordt pas rood als het bord 0,7 seconde stil ligt.** Op weg naar paars kom je langs groen;
+  dat flitste rood als groen daar niet kon. Een herstelde fout verdwijnt meteen.
+- **De regels zeggen hoe je tikt** (één keer groen, twee keer paars, nog een keer wissen) en dat vakken
+  met een stip vaststaan.
+
+Vraag aan Gerd-Jan: wat voelt er precies anders? Daar hangt van af of dit genoeg is.
+
+Niet gedaan, wel het overwegen waard: de twee waarden verschillen alleen in kleur (twee rondjes). Een
+dichte stip en een open ring, zoals in het icoon van Duo, zijn ook zonder kleur uit elkaar te houden.
 
 ## Volgende stappen
 
-1. Gerd-Jan kiest de vier (voorstel: Links, Stars, Pixels, Duo).
-2. De andere twee in `PuzzleKind.archived` zetten, het beginscherm naar vier tegels.
-3. Editie 4: opbouw voor Duo en de richttijden; weekpakketten vervangen.
-4. Build naar Test, de twee testers een week laten spelen en de tijden op de ranglijst naast de richttijden
-   leggen.
+1. Editie 4: opbouw voor Duo en de richttijden hierboven; weekpakketten vervangen. "Te moeilijk" pleit
+   ervoor om maandag en dinsdag ruim onder de richttijd te beginnen.
+2. Beginscherm: vier tegels in één oogopslag in plaats van twee kramen met elk twee puzzels.
+3. Build naar Test, de twee testers een week laten spelen en de tijden op de ranglijst naast de
+   richttijden leggen.

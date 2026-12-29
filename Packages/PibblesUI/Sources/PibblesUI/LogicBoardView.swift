@@ -1,7 +1,8 @@
 import SwiftUI
 import PibblesCore
 
-/// Duo: tap a square to cycle empty → teal → purple → empty.
+/// Duo: tap a square to cycle empty → teal → purple → empty. Given squares stand on a tinted
+/// tile (darker in light mode, lighter in dark mode) and do not change.
 struct LogicBoardView: View {
     let puzzle: LogicPuzzle
     let width: Double
@@ -17,6 +18,11 @@ struct LogicBoardView: View {
     @State var history = [[Int]]()
     /// The last hint, while its reason is on screen.
     @State var step: HintStep? = nil
+    /// The rule breaks on show. A new one appears only after a short rest, so stepping past
+    /// teal on the way to purple does not flash red; a mended one goes at once.
+    @State var shown = [Int]()
+    /// Counts board changes, so only the rest after the last one shows new rule breaks.
+    @State var changes = 0
 
     init(puzzle: LogicPuzzle, width: Double, height: Double, model: PlayModel, onSolved: @escaping (Int, String) -> Void) {
         self.puzzle = puzzle
@@ -47,7 +53,7 @@ struct LogicBoardView: View {
                 ForEach(0..<puzzle.size, id: \.self) { row in
                     HStack(spacing: 4.0) {
                         ForEach(0..<puzzle.size, id: \.self) { col in
-                            square(row * puzzle.size + col, bad: conflicts.contains(row * puzzle.size + col))
+                            square(row * puzzle.size + col, bad: shown.contains(row * puzzle.size + col) && conflicts.contains(row * puzzle.size + col))
                         }
                     }
                 }
@@ -59,7 +65,27 @@ struct LogicBoardView: View {
                 values = puzzle.givens
                 step = nil
                 persist()
+                markLater(puzzle.givens)
             }, onDismiss: { step = nil })
+        }
+        // A game that is continued shows its rule breaks at once
+        .onAppear { shown = LogicRules.conflicts(puzzle, values: values) }
+    }
+
+    /// The board changed to `board`: rule breaks that are gone leave at once, new ones show
+    /// when the board has rested for a moment.
+    func markLater(_ board: [Int]) {
+        let current = LogicRules.conflicts(puzzle, values: board)
+        var kept = [Int]()
+        for index in shown {
+            if current.contains(index) { kept.append(index) }
+        }
+        shown = kept
+        changes += 1
+        let mine = changes
+        Task {
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            if changes == mine { shown = LogicRules.conflicts(puzzle, values: values) }
         }
     }
 
@@ -70,7 +96,7 @@ struct LogicBoardView: View {
         let reason = step?.because.contains(index) ?? false
         return ZStack {
             RoundedRectangle(cornerRadius: cellSize * 0.2)
-                .fill(reason ? PibblesStyle.mustard.opacity(0.28) : PibblesStyle.cell)
+                .fill(reason ? PibblesStyle.mustard.opacity(0.28) : (given ? PibblesStyle.line : PibblesStyle.cell))
                 .overlay(RoundedRectangle(cornerRadius: cellSize * 0.2).stroke(hinted ? PibblesStyle.mustard : PibblesStyle.line, lineWidth: hinted ? 3.0 : 1.0))
             if value >= 0 {
                 Circle()
@@ -92,6 +118,7 @@ struct LogicBoardView: View {
             var copy = values
             copy[index] = value < 0 ? 0 : (value == 0 ? 1 : -1)
             values = copy
+            markLater(copy)
             check()
         }
     }
@@ -110,6 +137,7 @@ struct LogicBoardView: View {
         values = copy
         step = found
         hints += 1
+        markLater(copy)
         check()
     }
 
@@ -123,10 +151,12 @@ struct LogicBoardView: View {
     func undo() {
         if reported || history.isEmpty { return }
         var copy = history
-        values = copy.removeLast()
+        let board = copy.removeLast()
+        values = board
         history = copy
         step = nil
         persist()
+        markLater(board)
     }
 
     func persist() {

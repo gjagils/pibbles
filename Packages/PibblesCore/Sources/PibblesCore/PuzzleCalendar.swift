@@ -11,9 +11,10 @@ public enum PuzzleKind: String, CaseIterable, Codable, Sendable {
     case sums
 
     /// Kinds that are set aside for now (docs/voorstel-vier-puzzels.md): their code, tests,
-    /// generators and week packs stay, the app just does not offer them. Blocks since
-    /// 29 December 2026 (too hard for a daily puzzle). Bring one back by taking it out here.
-    public static let archived: [PuzzleKind] = [PuzzleKind.blocks]
+    /// generators and week packs stay, the app just does not offer them. Since 29 December
+    /// 2026: Blocks (too hard for a daily puzzle), Signs and Sums (the slowest after Blocks).
+    /// That leaves Duo, Pixels, Stars and Links. Bring one back by taking it out here.
+    public static let archived: [PuzzleKind] = [PuzzleKind.blocks, PuzzleKind.numbers, PuzzleKind.sums]
 
     /// The kinds the app offers, in the order of `allCases`.
     public static var active: [PuzzleKind] {

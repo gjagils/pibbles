@@ -5,8 +5,9 @@ Alle puzzels staan in `Packages/PibblesCore`, met tests, en volgen deze afsprake
 Zeven soorten, in vier kramen: Blocks (Blocks), Logic (Duo = `logic`, Stars), Patterns
 (Pixels = `patterns`, Links), Numbers (Signs = `numbers`, Sums).
 
-**Archief** (29 december 2026, branch `claude/vier-puzzels`, nog niet op `main`): `PuzzleKind.archived`
-houdt een soort buiten de app zonder code te verwijderen; nu Blocks. Zie `docs/voorstel-vier-puzzels.md`.
+**Archief** (29 december 2026): `PuzzleKind.archived` houdt een soort buiten de app zonder code te
+verwijderen: Blocks, Signs en Sums. De app biedt Duo, Pixels, Stars en Links (`PuzzleKind.active`). Zie
+`docs/voorstel-vier-puzzels.md` en beslissing 28.
 
 ## Gemeenschappelijk
 

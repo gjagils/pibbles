@@ -145,7 +145,8 @@ public enum KindInfo {
         case PuzzleKind.logic:
             return [T.s("Fill every square with teal or purple.", "Vul elk vak met groen of paars."),
                     T.s("Each row and column has as many teal as purple.", "Elke rij en kolom heeft evenveel groen als paars."),
-                    T.s("Never three of the same next to or below each other.", "Nooit drie dezelfde naast of onder elkaar.")]
+                    T.s("Never three of the same next to or below each other.", "Nooit drie dezelfde naast of onder elkaar."),
+                    T.s("Tap once for teal, twice for purple, once more to clear. Squares with a dot are fixed.", "Tik één keer voor groen, twee keer voor paars, nog een keer om te wissen. Vakken met een stip staan vast.")]
         case PuzzleKind.patterns:
             return [T.s("The numbers are the lengths of the filled runs in each row and column, in order.", "De getallen zijn de lengtes van de gekleurde stukken per rij en kolom, op volgorde."),
                     T.s("Runs are separated by at least one empty square.", "Tussen twee stukken zit minstens één leeg vak."),

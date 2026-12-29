@@ -148,3 +148,15 @@ mag worden teruggedraaid; de reden staat erbij.
       heeft de waarden van editie 2 op plek 0…6 en die van editie 3 op 7…13 (`setting`).
       Editie 2 geeft daardoor nog precies dezelfde puzzels (26–28 november).
     - Blocks op zondag kost in het slechtste geval ongeveer 250 ms om te maken op de Mac.
+28. **Terug naar vier puzzels: Duo, Pixels, Stars en Links** (29 december, besluit van de eigenaar op
+    het voorstel in `docs/voorstel-vier-puzzels.md`).
+    - Aanleiding: twee testers vonden Pibbles niet makkelijk genoeg om dagelijks te doen; op de vraag
+      waar ze afhaakten was het antwoord "te moeilijk".
+    - Blocks, Signs en Sums staan in `PuzzleKind.archived`: de app toont ze niet meer, de code, de
+      tests, de weekpakketten en de server blijven. Terughalen is één regel.
+    - Duo, bediening (de eigenaar: "LinkedIn voelt natuurlijker"): vaste vakken op een getinte tegel,
+      een fout wordt pas rood na 0,7 seconde rust, en de regels zeggen hoe je tikt. Zonder de eigenaar
+      gekozen en een gok: LinkedIns spel is niet bekeken. Terug te draaien in `LogicBoardView.swift`.
+    - De moeilijkheid zelf is hiermee niet veranderd: de vier puzzels zijn even zwaar als voorheen.
+    - Nog open: editie 4 met richttijden (15 seconden op maandag tot een minuut op zondag) en een
+      beginscherm met vier tegels.
