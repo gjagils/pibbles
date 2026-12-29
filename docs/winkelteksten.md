@@ -86,11 +86,24 @@ puzzel,dagelijks,logica,hersenen,nonogram,binair,sterren,killer sudoku,futoshiki
 ## TestFlight
 
 **Beta App Description:**
-Pibbles gives you seven small logic puzzles every day, each with exactly one answer. Easy on
+Pibbles gives you four small logic puzzles every day, each with exactly one answer. Easy on
 Monday, a little trickier by Sunday. Keep a streak, use a joker on a busy day, and compare
 your time on today's ranking.
 
 **Feedback e-mail:** het e-mailadres van de eigenaar (zelf invullen).
+
+**What to Test – build 0.1 (5):**
+Back to four puzzles: Duo, Pixels, Stars and Links. Blocks, Signs and Sums are set aside for now.
+Duo is easier to handle: fixed squares stand on a tinted tile, a mistake only turns red after a
+short pause, and the rules now say how to tap. The puzzles themselves are as hard as before; an
+easier week is next. Please tell us which of the four you would play again tomorrow.
+
+Nederlands (voor wie het in het Nederlands wil delen):
+Terug naar vier puzzels: Duo, Pixels, Stars en Links. Blocks, Signs en Sums staan voorlopig
+aan de kant. Duo speelt prettiger: vaste vakken staan op een getinte tegel, een fout wordt pas
+rood na een korte pauze en de regels zeggen nu hoe je tikt. De puzzels zelf zijn even moeilijk
+als eerst; een makkelijkere week komt hierna. Laat weten welke van de vier je morgen weer zou
+spelen.
 
 **What to Test – build 0.1 (2):**
 Smaller boards: every puzzle stays a quick break, even at the weekend. Sums now uses each

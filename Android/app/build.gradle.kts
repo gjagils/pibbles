@@ -15,8 +15,8 @@ val hasUploadKey = uploadStoreFile.exists() && uploadStorePassword != null && up
 // appCode = 1.000.000 * major + 10.000 * minor + 100 * build; a local build on a
 // phone adds -PappInternal=N (0.2 build 2.1) and so counts up from the last upload.
 val appVersion = "0.1"
-val appBuild = 4
-val appCode = 10400
+val appBuild = 5
+val appCode = 10500
 val appInternal = (findProperty("appInternal") as String?)?.toInt() ?: 0
 
 android {
