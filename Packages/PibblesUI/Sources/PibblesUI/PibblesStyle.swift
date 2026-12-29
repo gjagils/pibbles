@@ -84,12 +84,22 @@ public enum PibblesStyle {
 
 /// What the market shows for each kind. Names are the stall names of the style board.
 public enum KindInfo {
-    /// The four stalls of the market, in order.
-    public static let stalls = ["Blocks", "Logic", "Patterns", "Numbers"]
+    /// The stalls of the style board, in order.
+    static let allStalls = ["Blocks", "Logic", "Patterns", "Numbers"]
 
+    /// The stalls of the market that have a puzzle on offer (`PuzzleKind.active`), in order.
+    public static var stalls: [String] {
+        var result = [String]()
+        for stall in allStalls {
+            if !kinds(stall: stall).isEmpty { result.append(stall) }
+        }
+        return result
+    }
+
+    /// The puzzles on offer in a stall; archived kinds are left out.
     public static func kinds(stall: String) -> [PuzzleKind] {
         var result = [PuzzleKind]()
-        for kind in PuzzleKind.allCases {
+        for kind in PuzzleKind.active {
             if kind.stall == stall { result.append(kind) }
         }
         return result

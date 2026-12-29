@@ -220,7 +220,7 @@ struct SolvedView: View {
 
     /// The next puzzle of today that is not solved yet, other than this one.
     var nextKind: PuzzleKind? {
-        for item in PuzzleKind.allCases {
+        for item in PuzzleKind.active {
             if item != kind && store.book.record(kind: item, day: store.today) == nil { return item }
         }
         return nil

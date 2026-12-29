@@ -8,7 +8,7 @@ struct HomeView: View {
     @State var today = PuzzleCalendar.today()
     /// The puzzle to go on with (highlighted); set when home appears, not on every change,
     /// so the highlight does not jump while a puzzle is open.
-    @State var cardKind = PuzzleKind.blocks
+    @State var cardKind = PuzzleKind.active[0]
 
     var body: some View {
         ScrollView {
@@ -69,7 +69,7 @@ struct HomeView: View {
     var started: [PuzzleKind] {
         let _ = store.savedGames
         var begun = [PuzzleKind]()
-        for kind in PuzzleKind.allCases {
+        for kind in PuzzleKind.active {
             let game = SavedGame.load(kind: kind, day: today)
             if game.elapsedMilliseconds > 0 || !game.values.isEmpty { begun.append(kind) }
         }
@@ -79,13 +79,13 @@ struct HomeView: View {
     /// The puzzle to go on with: a begun one that is not solved, else the first unsolved one.
     var nextKind: PuzzleKind {
         let begun = started
-        for kind in PuzzleKind.allCases {
+        for kind in PuzzleKind.active {
             if begun.contains(kind) && store.book.record(kind: kind, day: today) == nil { return kind }
         }
-        for kind in PuzzleKind.allCases {
+        for kind in PuzzleKind.active {
             if store.book.record(kind: kind, day: today) == nil { return kind }
         }
-        return PuzzleKind.blocks
+        return PuzzleKind.active[0]
     }
 
     func note(_ text: String) -> some View {
@@ -96,7 +96,7 @@ struct HomeView: View {
 
     var solvedToday: Int {
         var count = 0
-        for kind in PuzzleKind.allCases {
+        for kind in PuzzleKind.active {
             if store.book.record(kind: kind, day: today) != nil { count += 1 }
         }
         return count
@@ -104,7 +104,7 @@ struct HomeView: View {
 }
 
 enum PuzzleCase {
-    static let count = PuzzleKind.allCases.count
+    static let count = PuzzleKind.active.count
 }
 
 /// A stall as on the market, with today's puzzles in it. The header leads to the stall

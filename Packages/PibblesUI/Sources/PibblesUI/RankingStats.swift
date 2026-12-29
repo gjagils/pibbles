@@ -123,7 +123,7 @@ struct RankingResponse: Codable {
 /// Today's ranking per puzzle: time plus 30 seconds per hint, lowest wins.
 struct RankingView: View {
     @State var store = GameStore.shared
-    @State var kind = PuzzleKind.blocks
+    @State var kind = PuzzleKind.active[0]
     @State var entries: [RankEntry]? = nil
     @State var mine: RankEntry? = nil
     @State var failed = false
@@ -142,7 +142,7 @@ struct RankingView: View {
                     .foregroundStyle(PibblesStyle.muted)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8.0) {
-                        ForEach(PuzzleKind.allCases, id: \.self) { item in
+                        ForEach(PuzzleKind.active, id: \.self) { item in
                             Button(action: {
                                 kind = item
                                 Task { await refresh() }
@@ -320,7 +320,7 @@ struct StatsView: View {
                 Text(T.s("Every 5 days in a row earn a joker (at most 3). A missed day costs a joker; without one the streak starts again and the jokers stay.", "Elke 5 dagen op rij leveren een joker op (hooguit 3). Een gemiste dag kost een joker; zonder joker begint de reeks opnieuw en blijven de jokers."))
                     .font(PibblesStyle.text(13.0))
                     .foregroundStyle(PibblesStyle.muted)
-                ForEach(PuzzleKind.allCases, id: \.self) { kind in
+                ForEach(PuzzleKind.active, id: \.self) { kind in
                     let stats = store.book.stats(kind: kind)
                     HStack(spacing: 12.0) {
                         KindBadge(kind: kind, size: 36.0)

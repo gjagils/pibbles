@@ -10,6 +10,20 @@ public enum PuzzleKind: String, CaseIterable, Codable, Sendable {
     case links
     case sums
 
+    /// Kinds that are set aside for now (docs/voorstel-vier-puzzels.md): their code, tests,
+    /// generators and week packs stay, the app just does not offer them. Blocks since
+    /// 29 December 2026 (too hard for a daily puzzle). Bring one back by taking it out here.
+    public static let archived: [PuzzleKind] = [PuzzleKind.blocks]
+
+    /// The kinds the app offers, in the order of `allCases`.
+    public static var active: [PuzzleKind] {
+        var result = [PuzzleKind]()
+        for kind in PuzzleKind.allCases {
+            if !archived.contains(kind) { result.append(kind) }
+        }
+        return result
+    }
+
     /// The stall of the style board this kind belongs to.
     public var stall: String {
         switch self {
