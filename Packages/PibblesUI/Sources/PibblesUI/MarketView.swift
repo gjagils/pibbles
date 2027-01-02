@@ -86,6 +86,7 @@ struct StallView: View {
             }
             .padding(.horizontal, 16.0)
             .padding(.vertical, 12.0)
+            .pageWidth()
         }
         .pibblesScreen()
         .navigationTitle(stall)
@@ -128,6 +129,7 @@ struct KindWeekView: View {
             }
             .padding(.horizontal, 16.0)
             .padding(.vertical, 12.0)
+            .pageWidth()
         }
         .pibblesScreen()
         .navigationTitle(KindInfo.name(kind))

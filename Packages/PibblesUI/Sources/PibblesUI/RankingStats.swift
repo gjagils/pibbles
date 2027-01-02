@@ -191,7 +191,7 @@ struct RankingView: View {
                             .foregroundStyle(PibblesStyle.purple)
                     }
                 } else if failed {
-                    Text(T.s("The ranking is not reachable right now. Your results are saved on this phone.", "De ranglijst is nu niet bereikbaar. Je uitslagen staan veilig op deze telefoon."))
+                    Text(T.s("The ranking is not reachable right now. Your results are saved on this device.", "De ranglijst is nu niet bereikbaar. Je uitslagen staan veilig op dit toestel."))
                         .font(PibblesStyle.text(14.0))
                         .foregroundStyle(PibblesStyle.muted)
                 } else {
@@ -201,6 +201,7 @@ struct RankingView: View {
             }
             .padding(.horizontal, 16.0)
             .padding(.vertical, 12.0)
+            .pageWidth()
         }
         .pibblesScreen()
         .hiddenNavigationBar()
@@ -349,6 +350,7 @@ struct StatsView: View {
             }
             .padding(.horizontal, 16.0)
             .padding(.vertical, 12.0)
+            .pageWidth()
         }
         .pibblesScreen()
         .hiddenNavigationBar()

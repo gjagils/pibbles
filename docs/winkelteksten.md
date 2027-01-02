@@ -128,3 +128,6 @@ goedgekeurd voor externe testers.
 `docs/winkel/ios-en/` (1320×2868, ruw uit de simulator, Engels) en `docs/winkel/ios-en-1206/`
 (1206×2622, de maat die App Store Connect verplicht vraagt: iPhone 6,3"). Vijf stuks: markt,
 Stars, Pixels, Links, Sums.
+
+Sinds de app ook voor iPad is, vraagt App Store Connect daarnaast schermafbeeldingen van de
+iPad 13" (2064×2752). Die moeten nog gemaakt worden.

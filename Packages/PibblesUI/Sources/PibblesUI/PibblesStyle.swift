@@ -179,6 +179,17 @@ extension View {
         self.background(PibblesStyle.background.ignoresSafeArea())
     }
 
+    /// Keeps a scrolling page readable on an iPad: at most this wide, in the middle. Goes on
+    /// the content of the ScrollView, so the whole screen still scrolls. Not on Android,
+    /// where the app is made for phones.
+    public func pageWidth(_ most: Double = 720.0) -> some View {
+        #if SKIP
+        return self
+        #else
+        return self.frame(maxWidth: most).frame(maxWidth: .infinity)
+        #endif
+    }
+
     /// A rounded card on the surface color.
     public func card(_ padding: Double = 16.0) -> some View {
         self.padding(padding)

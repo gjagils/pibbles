@@ -160,3 +160,12 @@ mag worden teruggedraaid; de reden staat erbij.
     - De moeilijkheid zelf is hiermee niet veranderd: de vier puzzels zijn even zwaar als voorheen.
     - Nog open: editie 4 met richttijden (15 seconden op maandag tot een minuut op zondag) en een
       beginscherm met vier tegels.
+29. **Pibbles op de iPad** (2 januari 2027, op verzoek van de eigenaar).
+    - Eén app voor iPhone en iPad (`TARGETED_DEVICE_FAMILY` 1,2). De iPad draait alle kanten op en
+      kan het scherm delen; de iPhone blijft staand.
+    - Spelen: vanaf 600 punten breed wordt het bord hooguit 640 in plaats van 460 breed en staat het
+      in het midden; de getallen van Pixels groeien mee. Dit geldt ook op een Android-tablet.
+    - Vandaag: de kramen naast elkaar als er ruimte is. Alle pagina's blijven leesbaar smal
+      (`pageWidth`, alleen iOS).
+    - Na de eerste uitgave in de App Store is de iPad niet meer weg te halen: Apple staat niet toe
+      dat een update een ondersteund toestel laat vallen.

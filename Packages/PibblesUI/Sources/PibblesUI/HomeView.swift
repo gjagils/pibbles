@@ -9,12 +9,24 @@ struct HomeView: View {
     /// The puzzle to go on with (highlighted); set when home appears, not on every change,
     /// so the highlight does not jump while a puzzle is open.
     @State var cardKind = PuzzleKind.active[0]
+    #if os(iOS) && !SKIP
+    @Environment(\.horizontalSizeClass) var sizeClass
+    #endif
+
+    /// An iPad with room for the stalls side by side; not in a narrow split-screen window.
+    var wide: Bool {
+        #if os(iOS) && !SKIP
+        return sizeClass == .regular
+        #else
+        return false
+        #endif
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18.0) {
                 ZStack(alignment: .bottom) {
-                    Landscape(height: 150.0)
+                    Landscape(height: wide ? 230.0 : 150.0)
                     HStack(spacing: 12.0) {
                         PibblesLogo(size: 56.0)
                         VStack(alignment: .leading, spacing: 0.0) {
@@ -49,18 +61,27 @@ struct HomeView: View {
                         .font(PibblesStyle.text(13.0))
                         .foregroundStyle(PibblesStyle.muted)
                 }
-                ForEach(KindInfo.stalls, id: \.self) { stall in
-                    StallTodayCard(stall: stall, day: today, store: store, started: started, next: solvedToday == PuzzleCase.count ? nil : cardKind)
+                if wide {
+                    HStack(alignment: .top, spacing: 18.0) { stallCards }
+                } else {
+                    stallCards
                 }
             }
             .padding(.horizontal, 16.0)
             .padding(.bottom, 16.0)
+            .pageWidth(860.0)
         }
         .pibblesScreen()
         .hiddenNavigationBar()
         .onAppear {
             today = PuzzleCalendar.today()
             cardKind = nextKind
+        }
+    }
+
+    var stallCards: some View {
+        ForEach(KindInfo.stalls, id: \.self) { stall in
+            StallTodayCard(stall: stall, day: today, store: store, started: started, next: solvedToday == PuzzleCase.count ? nil : cardKind)
         }
     }
 

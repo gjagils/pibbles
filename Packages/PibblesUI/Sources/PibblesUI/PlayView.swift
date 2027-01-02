@@ -151,16 +151,21 @@ struct PlayView: View {
         GeometryReader { geometry in
             // No ScrollView: the whole puzzle fits one screen, and a scroll view would steal
             // the drags of Blocks and Links. The board takes the room left under the header.
-            let width = min(geometry.size.width - 32.0, 460.0)
+            // On a tablet the board grows, and the whole puzzle stands in the middle.
+            let wide = geometry.size.width >= 600.0
+            let width = max(0.0, min(geometry.size.width - 32.0, wide ? 640.0 : 460.0))
             let boardHeight = geometry.size.height - 24.0 - 56.0 - 12.0
+            let solvedHeight: CGFloat? = wide ? CGFloat(max(0.0, min(boardHeight, 720.0))) : nil
             VStack(spacing: 12.0) {
                 header
                 if let loaded = model.loaded {
+                    if wide { Spacer(minLength: 0.0) }
                     ZStack(alignment: .bottom) {
                         board(loaded, width: width, height: boardHeight)
                         if let result = finishedMilliseconds {
                             if showSolved {
                                 SolvedView(kind: model.kind, day: model.day, milliseconds: result, hints: finishedHints, firstSolve: firstSolve, onClose: { showSolved = false })
+                                    .frame(height: solvedHeight)
                             } else {
                                 solvedBar(milliseconds: result)
                             }
@@ -175,7 +180,7 @@ struct PlayView: View {
                 }
                 Spacer(minLength: 0.0)
             }
-            .padding(.horizontal, 16.0)
+            .frame(width: width)
             .padding(.vertical, 12.0)
             .frame(width: geometry.size.width, height: geometry.size.height)
         }

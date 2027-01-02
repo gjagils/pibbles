@@ -37,7 +37,10 @@ struct PatternsBoardView: View {
     }
 
     var clueWidth: Double { return width * 0.24 }
-    var clueHeight: Double { return Double(maxColumnClues) * 15.0 + 8.0 }
+    /// The clues grow along with a board that is wider than on a phone.
+    var clueFont: Double { return 13.0 * max(1.0, width / 460.0) }
+    var clueLine: Double { return clueFont + 2.0 }
+    var clueHeight: Double { return Double(maxColumnClues) * clueLine + 8.0 }
     var maxColumnClues: Int {
         var most = 1
         for clue in puzzle.colClues { most = max(most, clue.count) }
@@ -60,8 +63,8 @@ struct PatternsBoardView: View {
                         VStack(spacing: 0.0) {
                             ForEach(clueText(puzzle.colClues[col]), id: \.self) { item in
                                 Text(item)
-                                    .font(PibblesStyle.text(13.0, .semibold))
-                                    .frame(height: 15.0)
+                                    .font(PibblesStyle.text(clueFont, .semibold))
+                                    .frame(height: clueLine)
                             }
                         }
                         .foregroundStyle(PatternsRules.colMatches(puzzle, cells: cells, col: col) ? PibblesStyle.muted.opacity(0.5) : PibblesStyle.ink)
@@ -71,7 +74,7 @@ struct PatternsBoardView: View {
                 ForEach(0..<puzzle.size, id: \.self) { row in
                     HStack(spacing: 3.0) {
                         Text(clueText(puzzle.rowClues[row]).joined(separator: " "))
-                            .font(PibblesStyle.text(13.0, .semibold))
+                            .font(PibblesStyle.text(clueFont, .semibold))
                             .foregroundStyle(PatternsRules.rowMatches(puzzle, cells: cells, row: row) ? PibblesStyle.muted.opacity(0.5) : PibblesStyle.ink)
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
